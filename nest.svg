@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14294a"/><stop offset=".65" stop-color="#2a4c7c"/><stop offset="1" stop-color="#3d6699"/></linearGradient>
+<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07a43"/><stop offset="1" stop-color="#6e4422"/></linearGradient>
+<radialGradient id="g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="512" height="512" fill="url(#h)"/>
+<circle cx="256" cy="300" r="190" fill="url(#g)"/>
+<g fill="#fff"><circle cx="80" cy="90" r="4"/><circle cx="150" cy="150" r="3"/><circle cx="420" cy="120" r="4"/><circle cx="360" cy="70" r="3"/><circle cx="450" cy="210" r="3"/><circle cx="60" cy="220" r="3"/></g>
+<path d="M256 56 l14 30 33 4 -24 23 6 33 -29 -16 -29 16 6 -33 -24 -23 33 -4 z" fill="#f0c65a"/>
+<!-- Eier -->
+<ellipse cx="196" cy="292" rx="40" ry="52" fill="#fdf6e8"/>
+<ellipse cx="256" cy="278" rx="42" ry="56" fill="#cfe8f7"/>
+<ellipse cx="316" cy="292" rx="40" ry="52" fill="#fbe0e6"/>
+<!-- Nest -->
+<path d="M96 300 C110 410 402 410 416 300 C380 330 132 330 96 300 Z" fill="url(#n)"/>
+<g fill="none" stroke="#5a361a" stroke-width="7" stroke-linecap="round" opacity=".75">
+<path d="M110 318 C180 350 330 352 402 318"/><path d="M124 346 C200 380 312 380 388 346"/><path d="M150 372 C220 398 292 398 362 372"/>
+<path d="M140 330 l30 40"/><path d="M200 340 l20 44"/><path d="M262 344 l-8 46"/><path d="M320 340 l-22 44"/><path d="M376 328 l-30 40"/></g>
+<g fill="none" stroke="#c89a62" stroke-width="5" stroke-linecap="round"><path d="M100 304 c40 20 80 26 110 26"/><path d="M412 304 c-40 20 -80 26 -110 26"/><path d="M230 332 c20 4 40 4 60 0"/></g>
+</svg>

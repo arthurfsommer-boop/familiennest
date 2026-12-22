@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Familiennest</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Familiennest">
+<meta name="theme-color" content="#18355e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="nest-180.png">
+<link rel="icon" href="nest-180.png">
+<style>
+:root{
+  --bg:linear-gradient(170deg,#0d1e38,#2a4c7c); --akzent:#e0b44c; --hero:#fff; --hero2:rgba(255,255,255,.82);
+  --karte:rgba(255,253,248,.96); --text:#2b2620; --leise:#7a7065; --linie:rgba(60,40,20,.12);
+  --gruen:#2f8a4c; --rot:#c0392b; --radius:20px;
+  --unten:env(safe-area-inset-bottom,0px); --oben:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{font:18px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--bg) fixed;background-color:#18355e;-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
+#himmel{position:fixed;inset:0;pointer-events:none;z-index:0}
+#app{position:relative;z-index:1;max-width:680px;margin:0 auto;padding:calc(var(--oben) + 10px) 14px calc(96px + var(--unten))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+h1,h2,h3{margin:0;font-weight:750;letter-spacing:-.01em}
+h2{font-size:22px}
+h3{font-size:19px}
+a{color:inherit}
+
+/* Kopf */
+.kopf{display:flex;align-items:center;gap:10px;color:var(--hero);margin:4px 2px 14px}
+.kopf h1{font-size:28px;flex:1;text-shadow:0 1px 8px rgba(0,0,0,.15)}
+.ich{width:50px;height:50px;border-radius:50%;background:var(--karte);display:grid;place-items:center;font-size:30px;box-shadow:0 2px 10px rgba(0,0,0,.15);flex:none}
+.held{color:var(--hero);padding:18px 4px 20px;text-align:left}
+.held .deko{font-size:30px;letter-spacing:6px;margin-bottom:6px}
+.held h1{font-size:31px;line-height:1.15;text-shadow:0 2px 12px rgba(0,0,0,.18)}
+.held .unter{color:var(--hero2);margin-top:8px;font-size:18px}
+.held .datum{color:var(--hero2);font-size:16px;margin-top:2px;text-transform:none}
+.countdown{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.2);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:var(--hero);font-weight:650;border:1px solid rgba(255,255,255,.3)}
+body.hell .countdown{background:rgba(255,255,255,.55);border-color:rgba(0,0,0,.06)}
+
+/* Karten */
+.karte{background:var(--karte);border-radius:var(--radius);padding:16px 16px;margin:0 0 14px;box-shadow:0 4px 24px rgba(0,0,0,.10)}
+.karte > h2,.karte > h3{margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.karte .mehr{margin-left:auto;font-size:15px;color:var(--akzent-text,var(--leise));font-weight:600}
+.leise{color:var(--leise)}
+.klein{font-size:15px}
+.leer{color:var(--leise);text-align:center;padding:14px 6px}
+.ansage{background:linear-gradient(135deg,#fff7e0,#ffeec4);border:2px solid #f0c65a}
+.ansage .text{font-size:21px;font-weight:650;white-space:pre-wrap;line-height:1.35}
+.ansage .wer{display:flex;align-items:center;gap:8px;font-weight:700;color:#8a5a00;margin-bottom:8px}
+
+/* Zeilen */
+.zeile{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--linie)}
+.zeile:first-of-type{border-top:0}
+.zeile .haupt{flex:1;min-width:0}
+.zeile .titel{font-weight:650;overflow-wrap:anywhere}
+.zeile .info{font-size:15px;color:var(--leise);overflow-wrap:anywhere}
+.tagbox{flex:none;width:54px;text-align:center;border-radius:14px;padding:5px 0;background:#f3eee6}
+.tagbox b{display:block;font-size:22px;line-height:1.1}
+.tagbox span{font-size:12px;text-transform:uppercase;color:var(--leise);font-weight:700}
+.tagbox.heute{background:var(--akzent);color:#fff}
+.tagbox.heute span{color:rgba(255,255,255,.85)}
+
+/* Knöpfe */
+.knopf{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:16px;background:var(--akzent);color:#fff;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.knopf.voll{width:100%}
+.knopf.sanft{background:#efe9df;color:var(--text);box-shadow:none}
+.knopf.rot{background:#fbe3e0;color:var(--rot);box-shadow:none}
+.knopf.klein{min-height:40px;padding:0 14px;font-size:15px;border-radius:12px}
+.knopf:disabled{opacity:.5}
+.reihe{display:flex;gap:10px;flex-wrap:wrap}
+.reihe > .knopf{flex:1}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;background:#f1ebe2;font-size:15px;font-weight:600}
+.chip.an{background:var(--akzent);color:#fff}
+.chip.warn{background:#fde2dd;color:#a5281b}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Navigation unten */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding:8px 10px calc(8px + var(--unten));background:rgba(255,252,246,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--linie)}
+nav .innen{display:flex;width:100%;max-width:680px}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0;font-size:13px;font-weight:650;color:var(--leise);position:relative}
+nav button .ic{font-size:27px;line-height:1.15;filter:grayscale(.6);opacity:.75}
+nav button.an{color:var(--text)}
+nav button.an .ic{filter:none;opacity:1;transform:scale(1.08)}
+.punkt{position:absolute;top:0;left:calc(50% + 10px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e03131;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+
+/* Kalender */
+.monat{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.monat h2{flex:1;text-align:center}
+.monat button{width:46px;height:46px;border-radius:14px;background:#f1ebe2;font-size:22px;font-weight:700}
+.raster{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.raster .wt{text-align:center;font-size:13px;font-weight:750;color:var(--leise);padding-bottom:2px}
+.raster .tag{aspect-ratio:1/1.08;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:5px;font-weight:650;font-size:17px;background:#f8f4ee;position:relative;overflow:hidden}
+.raster .tag.fremd{opacity:.35}
+.raster .tag.heute{background:var(--akzent);color:#fff}
+.raster .tag.gewaehlt{outline:3px solid var(--text);outline-offset:-3px}
+.raster .tag .p{font-size:12px;line-height:1;margin-top:3px;letter-spacing:-1px;white-space:nowrap}
+.raster .tag .pkt{display:flex;gap:3px;margin-top:4px}
+.raster .tag .pkt i{width:7px;height:7px;border-radius:50%;background:var(--akzent)}
+.raster .tag.heute .pkt i{background:#fff}
+
+/* Listen-Reiter */
+.reiter{display:flex;background:rgba(255,255,255,.75);border-radius:16px;padding:4px;margin-bottom:14px;gap:4px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.reiter button{flex:1;min-height:46px;border-radius:12px;font-weight:700;font-size:16px;color:var(--leise)}
+.reiter button.an{background:#fff;color:var(--text);box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.haken{flex:none;width:34px;height:34px;border-radius:50%;border:2.5px solid #cdbfae;display:grid;place-items:center;font-size:18px;color:#fff;background:#fff}
+.haken.an{background:var(--gruen);border-color:var(--gruen)}
+.erledigt .titel{text-decoration:line-through;color:var(--leise)}
+
+/* Eingaben */
+.feld{display:block;margin-bottom:12px}
+.feld > span{display:block;font-size:15px;font-weight:700;color:var(--leise);margin:0 0 5px 2px}
+input[type=text],input[type=date],input[type=time],input[type=url],input[type=search],textarea{width:100%;min-height:50px;border:1.5px solid #ddd2c3;border-radius:14px;padding:11px 14px;background:#fff;font-size:18px;-webkit-appearance:none;appearance:none}
+input[type=date],input[type=time]{display:block;min-width:0}
+textarea{resize:vertical;min-height:110px;line-height:1.4}
+input:focus,textarea:focus{outline:3px solid color-mix(in srgb,var(--akzent) 45%,transparent);border-color:var(--akzent)}
+.schalter{display:flex;align-items:center;gap:12px;padding:10px 0;font-weight:600}
+.schalter input{width:26px;height:26px;accent-color:var(--akzent);flex:none}
+.zweispaltig{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* Fotos */
+.alben{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.album{background:var(--karte);border-radius:18px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.1);text-align:left}
+.album .bild{aspect-ratio:1/1;background:#eadfce center/cover;display:grid;place-items:center;font-size:44px}
+.album .unter{padding:9px 12px 11px}
+.album .unter b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.album.neu .bild{background:repeating-linear-gradient(45deg,#f6efe4,#f6efe4 10px,#efe5d6 10px,#efe5d6 20px)}
+.gitter{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border-radius:14px;overflow:hidden}
+.gitter button{aspect-ratio:1/1;background:#e9dfd0 center/cover;padding:0}
+.vorschau{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.vorschau button{flex:none;width:86px;height:86px;border-radius:12px;background:#e9dfd0 center/cover}
+.betrachter{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;color:#fff}
+.betrachter .flaeche{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;touch-action:pan-y}
+.betrachter img{max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-select:none}
+.betrachter .leiste{display:flex;align-items:center;gap:10px;padding:12px 14px calc(12px + var(--unten));background:rgba(0,0,0,.6)}
+.betrachter .oben{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--oben)) 14px 10px;background:rgba(0,0,0,.4)}
+.betrachter button{color:#fff;min-width:46px;min-height:46px;border-radius:14px;background:rgba(255,255,255,.14);font-size:20px;padding:0 12px}
+.fortschritt{height:8px;border-radius:4px;background:#eee;overflow:hidden;margin-top:8px}
+.fortschritt i{display:block;height:100%;background:var(--akzent);transition:width .3s}
+
+/* Blatt (Fenster von unten) */
+.schleier{position:fixed;inset:0;z-index:20;background:rgba(20,14,8,.45);display:flex;align-items:flex-end;justify-content:center;animation:ein .18s ease-out}
+.blatt{background:#fffdf9;width:100%;max-width:680px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:10px 18px calc(22px + var(--unten));animation:hoch .24s cubic-bezier(.2,.9,.3,1);-webkit-overflow-scrolling:touch}
+.blatt .griff{width:44px;height:5px;border-radius:3px;background:#d8cdbf;margin:0 auto 12px}
+.blatt .bkopf{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.blatt .bkopf h2{flex:1}
+.blatt .zu{width:44px;height:44px;border-radius:50%;background:#f1ebe2;font-size:20px}
+@keyframes ein{from{opacity:0}}
+@keyframes hoch{from{transform:translateY(40%)}}
+
+/* Wer bist du */
+.wer-gitter{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wer-gitter button{background:var(--karte);border-radius:20px;padding:18px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:750;font-size:19px;box-shadow:0 4px 18px rgba(0,0,0,.1)}
+.wer-gitter .tier{font-size:52px;line-height:1}
+.tier svg{display:block}
+
+.meldung{position:fixed;left:50%;bottom:calc(100px + var(--unten));transform:translateX(-50%);z-index:40;background:#2b2620;color:#fff;padding:12px 20px;border-radius:16px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:90vw;text-align:center;animation:ein .2s}
+.offline{background:#fff3cd;color:#7a5a00;border-radius:14px;padding:8px 14px;margin-bottom:12px;font-size:15px;font-weight:600;text-align:center}
+.rezept-bild{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;margin-bottom:12px;background:#eee}
+.schritte{padding-left:22px;margin:0}
+.schritte li{margin-bottom:10px;line-height:1.45}
+.zutat{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--linie)}
+.zutat:first-child{border-top:0}
+.zutat.weg span{text-decoration:line-through;color:var(--leise)}
+.wunsch-person{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="himmel" aria-hidden="true"></canvas>
+<main id="app"><div class="held"><h1>Familiennest</h1><p class="unter">Wird geladen …</p></div></main>
+<nav id="nav" hidden></nav>
+<noscript><p style="color:#fff;padding:20px">Bitte JavaScript einschalten.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
