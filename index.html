@@ -63,6 +63,86 @@ body.hell .countdown{background:rgba(255,255,255,.55);border-color:rgba(0,0,0,.0
 .leer{color:var(--leise);text-align:center;padding:14px 6px}
 .ansage{background:var(--papier),linear-gradient(135deg,#fff5dc,#ffe9bd);border:2px solid #e8b24c}
 .ansage .text{font-size:21px;font-weight:650;white-space:pre-wrap;line-height:1.35}
+.reiter.vier button{font-size:14px;padding-left:2px;padding-right:2px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15}
+.reiter.vier button span{font-size:13px}
+.film{padding:12px 0;border-bottom:1px solid var(--linie)}
+.film:last-child{border-bottom:0}
+.film .fkopf{display:flex;gap:10px;align-items:flex-start}
+.film .titel{font-weight:750;font-size:18px}
+.film .fsym{font-size:30px;line-height:1}
+.film .fschnitt{display:flex;flex-direction:column;align-items:center;background:#fff3d6;border-radius:12px;padding:4px 9px;min-width:52px}
+.film .fschnitt b{font-size:19px;color:#a8740d}
+.film .fschnitt span{font-size:12px;color:var(--leise);white-space:nowrap}
+.film .ffuss{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.chip.klein{font-size:13px;padding:3px 9px}
+.sterne{display:flex;gap:0}
+.sterne button,.sterne label span{font-size:26px;line-height:1;color:#d9cbb5;padding:4px 3px;min-width:34px;min-height:40px;cursor:pointer}
+.sterne button.an,.sterne label.an span{color:#f0b429;text-shadow:0 1px 3px rgba(200,140,20,.35)}
+.sterne.gross label span{font-size:36px;min-width:46px}
+.kinder h2{display:flex;align-items:center;gap:6px}
+.kinder .gross-start{font-size:19px;min-height:58px;background:linear-gradient(135deg,#f0b429,#e07b39);color:#fff}
+.rekorde{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-weight:700}
+.rekorde span{display:flex;align-items:center;gap:4px}
+.spiel{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 30%,#5a2418,#2a0e09 70%);color:#fff3dc;display:flex;flex-direction:column;padding:calc(10px + var(--oben)) 16px calc(14px + var(--unten));overflow:auto}
+.spiel .skopf{display:flex;align-items:center;gap:12px;min-height:46px}
+.spiel .skopf button{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;font-size:20px}
+.spiel .punkte{flex:1;font-size:22px;font-weight:800}
+.spiel .punkte.hops{animation:hops .5s}
+@keyframes hops{40%{transform:scale(1.3)}}
+.spiel .leise{color:rgba(255,240,215,.7)}
+.spiel .sbild{flex:1;min-height:200px;display:grid;place-items:center;margin:8px 0}
+.spiel .sbild img{max-width:100%;max-height:46vh;border-radius:14px;border:6px solid #fff8ec;box-shadow:0 10px 30px rgba(0,0,0,.5);transform:rotate(-1.5deg);background:#fff8ec}
+.spiel .sfrage{text-align:center;font-size:22px;margin:6px 0 12px;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.spiel .swahl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.spiel .swahl button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:16px;background:#fff8ec;color:#2a211b;font-weight:700;font-size:15px;min-height:84px;border:3px solid transparent;transition:transform .1s}
+.spiel .swahl button:active{transform:scale(.95)}
+.spiel .swahl button.richtig{border-color:#3fa34d;background:#e3f6e1;animation:hops .5s}
+.spiel .swahl button.falsch{border-color:#c0392b;background:#fbe1de;animation:wackeln .4s}
+.spiel .swahl button[disabled]:not(.richtig):not(.falsch){opacity:.45}
+@keyframes wackeln{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.spiel .sweiter{margin-top:12px;min-height:56px}
+.spiel .sende{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.spiel .sende .gross{font-size:64px;font-weight:900;color:#ffd58a;text-shadow:0 0 30px rgba(255,180,80,.5)}
+.spiel .sende p{font-size:20px;margin:6px 0 0}
+.spielkarte{border:2px solid rgba(232,169,60,.55);background:var(--papier),linear-gradient(135deg,#fff8ea,#ffeccc)}
+.skarte-kopf{display:flex;gap:12px;align-items:center}
+.skarte-kopf h3{margin:0;font-size:21px}
+.ssym{font-size:46px;line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.15))}
+.ich-rang{background:#fff;border-radius:999px;padding:0 8px 0 4px;box-shadow:0 0 0 2px #e8b24c}
+.spielfeld{padding-bottom:calc(10px + var(--unten))}
+.spielfeld .leinwand{position:relative;flex:1;margin-top:6px;border-radius:18px;overflow:hidden;background:#1b0b07}
+.spielfeld canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none}
+.spielfeld .sinfo{font-weight:700;font-size:17px;white-space:nowrap}
+.spielfeld .sstart,.spielfeld .sende{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 40%,rgba(90,36,24,.94),rgba(30,10,6,.97));color:#fff3dc}
+.spielfeld .sstart .gross-sym{font-size:80px;line-height:1;margin-bottom:8px}
+.spielfeld .sstart h2{margin:0 0 8px;font-size:28px}
+.spielfeld .sstart p{font-size:17px;line-height:1.45;max-width:340px;margin:0 0 20px;opacity:.92}
+.spielfeld .sstart .knopf{font-size:20px;min-height:58px;padding:0 34px}
+.spielfeld .sende .rekorde{justify-content:center;margin-top:14px}
+.spielfeld .sende .ich-rang{background:rgba(255,255,255,.15)}
+.konfetti{position:fixed;top:-40px;z-index:60;pointer-events:none;animation:fallen linear forwards}
+@keyframes fallen{to{transform:translate(var(--dx),110vh) rotate(540deg)}}
+.umfrage{border:2px solid rgba(176,138,74,.45)}
+.umfrage .wer{display:flex;align-items:center;gap:8px;font-weight:700;color:#8a5a00;margin-bottom:6px}
+.umfrage .frage{font-size:21px;font-weight:750;line-height:1.25;margin:2px 0 10px}
+.umfrage .option{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:8px 12px;margin:0 0 8px;border-radius:14px;background:#f4ece0;overflow:hidden;text-align:left;font-size:17px;font-weight:650;border:2px solid transparent;transition:border-color .2s,transform .1s}
+.umfrage .option:active:not([disabled]){transform:scale(.98)}
+.umfrage .option .balken{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(232,169,60,.35),rgba(232,169,60,.18));transition:width .5s cubic-bezier(.2,.8,.3,1);z-index:0}
+.umfrage .option > :not(.balken){position:relative;z-index:1}
+.umfrage .option .haken{width:26px;height:26px;border-width:2px;font-size:14px;font-weight:800}
+.umfrage .option .haken.pokal{border-color:transparent;background:transparent;font-size:20px}
+.umfrage .option .otext{flex:1;min-width:0}
+.umfrage .option .tiere{display:flex;gap:2px;align-items:center}
+.umfrage .option .zahl{min-width:18px;text-align:right;color:var(--leise);font-weight:700}
+.umfrage .option.gewaehlt{border-color:var(--akzent);background:#fff3df}
+.umfrage .option.sieger{border-color:#e8b24c;background:#fff1c9;box-shadow:0 0 0 3px rgba(240,198,90,.35)}
+.umfrage .option[disabled]{color:inherit;opacity:1}
+.umfrage .fuss{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:4px;font-size:15px;color:var(--leise)}
+.umfrage .fuss span{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.umfrage.zu .frage{opacity:.85}
+.umfrage-neu{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin:0 0 14px;padding:12px 16px;border-radius:var(--radius);border:2px dashed rgba(232,178,76,.7);background:rgba(255,245,225,.16);color:inherit;font-size:17px;font-weight:700;text-align:left;backdrop-filter:blur(2px)}
+body:not(.hell) .umfrage-neu{color:#fff3dc}
+.umfrage-neu span{font-size:14px;font-weight:500;opacity:.8}
 .ansage .wer{display:flex;align-items:center;gap:8px;font-weight:700;color:#8a5a00;margin-bottom:8px}
 
 /* Zeilen */

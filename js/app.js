@@ -1,5 +1,6 @@
 // Familiennest – die App (Bildschirm, Knöpfe, Abgleich mit dem Server)
 import * as Z from "./zeit.js";
+import { spielDerWoche, SPIELE } from "./spiele.js";
 
 const SERVER = "https://familiennest.quak-ente.workers.dev";
 const L = { code: "fn-code", ich: "fn-ich", daten: "fn-daten", gesehen: "fn-gesehen", tipp: "fn-tipp-weg", push: "fn-push", pushTipp: "fn-push-tipp-weg" };
@@ -224,6 +225,8 @@ function seiteStart(th) {
   <div class="kopf" style="margin-bottom:0"><span style="flex:1"></span><button class="ich" data-act="einstellungen" aria-label="Einstellungen">${tier(ICH, 32)}</button></div>
   <div class="held"><div class="deko">${deko(th.deko)}</div><h1>${esc(th.gruss)}</h1><div class="unter">${esc(th.unter)}</div><div class="datum">${Z.TAGE[Z.wochentag(h)]}, ${t}. ${Z.MONATE[m - 1]} ${j}</div>${countdown}</div>
   ${ansage}${tipp}${pushTipp}
+  ${umfragenStart()}
+  ${spielKarte()}
   <div class="karte"><h2>📅 Als Nächstes<button class="mehr" data-act="geh" data-seite="kalender">Kalender ›</button></h2>
     ${bald.length ? bald.map(({ t, am }) => terminZeile(t, am)).join("") : `<div class="leer">Nichts in den nächsten Wochen.<br><button class="knopf klein" style="margin-top:10px" data-act="termin-neu">＋ Termin eintragen</button></div>`}</div>
   ${geburtstage.length ? `<div class="karte"><h2>🎂 Geburtstage bald</h2>${geburtstage.map(({ t, am }) => { const a = Z.alter(t, am); const n = Z.tageZwischen(h, am); return `<div class="zeile"><span style="font-size:28px">🎂</span><div class="haupt"><div class="titel">${esc(t.titel)}${a ? ` wird ${a}` : ""}</div><div class="info">${Z.schoenesDatum(am, h)}${n > 1 ? ` · in ${n} Tagen` : ""}</div></div></div>`; }).join("")}</div>` : ""}
@@ -232,6 +235,64 @@ function seiteStart(th) {
     ${offen.length ? `<p class="leise" style="margin:${meine.length ? "10px" : "0"} 0 0">${offen.length === 1 ? "1 Aufgabe sucht" : `${offen.length} Aufgaben suchen`} noch jemanden.</p>` : ""}</div>` : ""}
   ${fotos.length ? `<div class="karte"><h2>📷 Neueste Fotos<button class="mehr" data-act="geh" data-seite="fotos">Alben ›</button></h2><div class="vorschau">${fotos.map((f) => `<button data-act="foto-zeigen" data-id="${f.id}" data-quelle="neu" style="background-image:url('${fotoUrl(f.id, true)}')" aria-label="Foto von ${esc(name(f.von))}"></button>`).join("")}</div></div>` : ""}
   `;
+}
+
+// ---------- Abstimmungen ----------
+// Offene Abstimmungen + beendete der letzten 3 Tage stehen auf der Startseite. Jeder sieht, wer was gewählt hat.
+const DREI_TAGE = 3 * 86400_000;
+function umfragenStart() {
+  const liste = (D.umfragen || []).filter((u) => !u.zu || Date.now() - u.zu < DREI_TAGE);
+  return liste.map(umfrageKarte).join("") +
+    `<button class="umfrage-neu" data-act="umfrage-neu">🗳️ Etwas abstimmen<span>Frage stellen, alle tippen an</span></button>`;
+}
+function umfrageKarte(u) {
+  const stimmen = Object.entries(u.stimmen || {});
+  const zaehl = (oid) => stimmen.filter(([, a]) => a.includes(oid)).map(([p]) => p);
+  const max = Math.max(0, ...u.optionen.map((o) => zaehl(o.id).length));
+  const meine = u.stimmen?.[ICH] || [];
+  const offen = mitglieder().filter((m) => !u.stimmen?.[m.id]);
+  const darf = u.von === ICH || istMama();
+  const sieger = u.zu && max > 0 ? u.optionen.filter((o) => zaehl(o.id).length === max) : [];
+  return `<div class="karte umfrage${u.zu ? " zu" : ""}" id="umfrage-${u.id}">
+    <div class="wer">${u.zu ? "🏁 Ergebnis" : "🗳️ Abstimmung"}<span class="leise klein" style="margin-left:auto;font-weight:600;display:flex;align-items:center;gap:4px">${tier(u.von, 20)} ${esc(name(u.von))} fragt</span></div>
+    <div class="frage">${esc(u.frage)}</div>
+    ${!u.zu ? `<p class="klein leise" style="margin:-4px 0 10px">${u.mehrere ? "Mehrere Antworten möglich." : "Eine Antwort."} ${meine.length ? "Nochmal tippen zum Ändern." : "Tippe an, was dir passt."}</p>` : ""}
+    ${u.optionen.map((o) => {
+      const wer = zaehl(o.id), n = wer.length, breite = max ? Math.round((n / mitglieder().length) * 100) : 0;
+      const gewaehlt = meine.includes(o.id), gewinnt = sieger.includes(o);
+      return `<button class="option${gewaehlt ? " gewaehlt" : ""}${gewinnt ? " sieger" : ""}" ${u.zu ? "disabled" : `data-act="stimme" data-id="${u.id}" data-o="${o.id}"`}>
+        <span class="balken" style="width:${breite}%"></span>
+        <span class="haken${gewaehlt ? " an" : ""}${gewinnt ? " pokal" : ""}">${gewinnt ? "🏆" : gewaehlt ? "✓" : ""}</span><span class="otext">${esc(o.text)}</span>
+        <span class="tiere">${wer.map((p) => tier(p, 20)).join("")}</span><span class="zahl">${n || ""}</span></button>`;
+    }).join("")}
+    <div class="fuss">${u.zu
+      ? sieger.length ? `<span>${sieger.length > 1 ? "Gleichstand" : "Gewonnen"}: <b>${sieger.map((o) => esc(o.text)).join(" & ")}</b></span>` : `<span>Niemand hat abgestimmt.</span>`
+      : offen.length ? `<span>Fehlt noch: ${offen.map((m) => tier(m.id, 20)).join("")}</span>` : `<span>Alle haben abgestimmt 🎉</span>`}
+      ${darf ? `<button class="knopf klein sanft" data-act="umfrage-menue" data-id="${u.id}">${u.zu ? "⋯" : "Beenden"}</button>` : ""}</div>
+  </div>`;
+}
+function umfrageFormular() {
+  blatt("🗳️ Abstimmung starten", `<form data-form="umfrage">
+    <label class="feld"><span>Frage</span><input type="text" name="frage" maxlength="120" required placeholder="z. B. Wo feiern wir Ostern?" autocomplete="off"></label>
+    <div class="feld"><span>Antworten</span><div id="optionen" style="display:grid;gap:8px">
+      ${[0, 1, 2].map((i) => `<input type="text" name="option" maxlength="60" placeholder="${["z. B. Bei Mama und Papa", "z. B. Bei Henne", "(frei)"][i]}" ${i < 2 ? "required" : ""} autocomplete="off">`).join("")}
+    </div><button type="button" class="knopf klein sanft" style="margin-top:8px" data-act="option-dazu">＋ Antwort</button></div>
+    <label class="feld" style="display:flex;align-items:center;gap:10px;font-weight:600"><input type="checkbox" name="mehrere" style="width:24px;height:24px"> Man darf mehrere ankreuzen</label>
+    <button class="knopf voll">Abstimmung starten</button></form>`, (el) => setTimeout(() => $("input[name=frage]", el).focus(), 250));
+}
+function umfrageMenue(id) {
+  const u = D.umfragen.find((x) => x.id === id); if (!u) return;
+  blatt("🗳️ " + u.frage, `<div style="display:grid;gap:10px">
+    ${u.zu ? `<button class="knopf voll sanft" data-act="umfrage-auf" data-id="${id}">🔓 Wieder öffnen</button>` : `<button class="knopf voll" data-act="umfrage-zu" data-id="${id}">🏁 Jetzt beenden und Ergebnis zeigen</button>`}
+    <button class="knopf voll rot" data-act="umfrage-weg" data-id="${id}">🗑️ Löschen</button></div>`);
+}
+async function stimmeAb(el) {
+  const u = D.umfragen.find((x) => x.id === el.dataset.id); if (!u || u.zu) return;
+  const o = el.dataset.o, alt = u.stimmen?.[ICH] || [];
+  const neu = u.mehrere ? (alt.includes(o) ? alt.filter((x) => x !== o) : [...alt, o]) : (alt.includes(o) ? [] : [o]);
+  u.stimmen = { ...u.stimmen, [ICH]: neu }; if (!neu.length) delete u.stimmen[ICH];
+  render(); // sofort zeigen, der Server bestätigt gleich
+  if (!(await aktion({ typ: "umfrage_stimme", id: u.id, auswahl: neu }))) holeStand().catch(() => {});
 }
 
 // Deko-Zeichen einzeln flackern lassen (wie Kerzenlicht), jedes mit eigenem Takt
@@ -329,8 +390,8 @@ function terminFormular(t, datum) {
 function seiteListen() {
   const r = U.rezept ? "rezepte" : U.reiter;
   const reiter = (id, text) => `<button class="${r === id ? "an" : ""}" data-act="reiter" data-reiter="${id}">${text}</button>`;
-  const inhalt = r === "aufgaben" ? listeAufgaben() : r === "wuensche" ? listeWuensche() : U.rezept ? rezeptAnsicht() : listeRezepte();
-  return `${kopf("Listen")}<div class="reiter">${reiter("aufgaben", "✅ Aufgaben")}${reiter("wuensche", "🎁 Wünsche")}${reiter("rezepte", "🍲 Rezepte")}</div>${inhalt}`;
+  const inhalt = r === "aufgaben" ? listeAufgaben() : r === "wuensche" ? listeWuensche() : r === "filme" ? listeFilme() : U.rezept ? rezeptAnsicht() : listeRezepte();
+  return `${kopf("Listen")}<div class="reiter vier">${reiter("aufgaben", "✅<span>Aufgaben</span>")}${reiter("wuensche", "🎁<span>Wünsche</span>")}${reiter("rezepte", "🍲<span>Rezepte</span>")}${reiter("filme", "🎬<span>Filme</span>")}</div>${inhalt}`;
 }
 
 const personenWahl = (gewaehlt) => `<div class="chips">${mitglieder().map((p) => `<label class="chip ${(gewaehlt || []).includes(p.id) ? "an" : ""}" style="min-height:40px;cursor:pointer"><input type="checkbox" name="fuer" value="${p.id}" ${(gewaehlt || []).includes(p.id) ? "checked" : ""} hidden>${tier(p.id, 18)} ${esc(p.name)}</label>`).join("")}</div>`;
@@ -376,6 +437,49 @@ function listeWuensche() {
       ${seine.map(zeile).join("") || (selbst ? "" : "")}
       ${selbst ? `<form data-form="wunsch" style="margin-top:10px"><label class="feld"><input type="text" name="text" maxlength="120" required placeholder="Ich wünsche mir …"></label><label class="feld"><input type="url" name="link" placeholder="Link (frei), z. B. zum Shop" inputmode="url" autocapitalize="off"></label><button class="knopf voll">＋ Auf meinen Wunschzettel</button></form>` : ""}</div>`;
   }).join("");
+}
+
+// ---------- Filme & Serien ----------
+const GENRES = { action: "💥 Action", komoedie: "😂 Komödie", drama: "🎭 Drama", krimi: "🕵️ Krimi", thriller: "😱 Thriller", horror: "👻 Horror", scifi: "🚀 Sci-Fi", fantasy: "🐉 Fantasy", romantik: "💕 Romantik", animation: "🧸 Animation", familie: "👨‍👩‍👧 Familie", doku: "🌍 Doku", abenteuer: "🧭 Abenteuer", musik: "🎵 Musik" };
+const schnitt = (f) => { const w = Object.values(f.sterne || {}); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : 0; };
+function listeFilme() {
+  const alle = D.filme || [];
+  const genutzt = Object.keys(GENRES).filter((g) => alle.some((f) => f.genres.includes(g)));
+  const treffer = alle.filter((f) => (!U.filmArt || f.art === U.filmArt) && (!U.filmGenre || f.genres.includes(U.filmGenre)) && (!U.filmNeu || !f.gesehen.includes(ICH)))
+    .sort((a, b) => schnitt(b) - schnitt(a) || b.zeit - a.zeit);
+  const chip = (act, wert, aktiv, text) => `<button class="chip${aktiv ? " an" : ""}" data-act="${act}" data-wert="${wert}">${text}</button>`;
+  const karte = (f) => {
+    const s = schnitt(f), n = Object.keys(f.sterne).length, meine = f.sterne[ICH] || 0, gesehen = f.gesehen.includes(ICH);
+    return `<div class="film">
+      <div class="fkopf"><span class="fsym">${f.art === "serie" ? "📺" : "🎬"}</span><div class="haupt"><div class="titel">${esc(f.titel)}</div>
+        <div class="info">${tier(f.von, 16)} ${esc(name(f.von))} empfiehlt${f.wo ? ` · ${esc(f.wo)}` : ""}</div></div>
+        ${n ? `<div class="fschnitt"><b>${s.toFixed(1).replace(".", ",")}</b><span>★ · ${n}</span></div>` : ""}</div>
+      ${f.genres.length ? `<div class="chips" style="margin:6px 0 0">${f.genres.map((g) => `<span class="chip klein">${GENRES[g] || g}</span>`).join("")}</div>` : ""}
+      ${f.notiz ? `<div class="info" style="margin-top:6px;white-space:pre-wrap">${esc(f.notiz)}</div>` : ""}
+      <div class="ffuss"><div class="sterne" role="group" aria-label="Deine Sterne">${[1, 2, 3, 4, 5].map((i) => `<button data-act="film-sterne" data-id="${f.id}" data-n="${i === meine ? 0 : i}" class="${i <= meine ? "an" : ""}" aria-label="${i} Sterne">★</button>`).join("")}</div>
+        <button class="chip${gesehen ? " an" : ""}" data-act="film-gesehen" data-id="${f.id}">👀 ${gesehen ? "Gesehen" : "Gesehen?"}</button>
+        ${f.von === ICH ? `<button class="chip" data-act="film-mehr" data-id="${f.id}" aria-label="Mehr">⋯</button>` : ""}</div>
+      ${f.gesehen.length ? `<div class="info" style="margin-top:4px;display:flex;align-items:center;gap:3px">Schon gesehen: ${f.gesehen.map((p) => tier(p, 18)).join("")}</div>` : ""}
+    </div>`;
+  };
+  return `<div class="karte"><button class="knopf voll" data-act="film-neu">＋ Film oder Serie empfehlen</button>
+    ${alle.length ? `<div class="chips" style="margin-top:12px">${chip("film-art", "", !U.filmArt, "Alle")}${chip("film-art", "film", U.filmArt === "film", "🎬 Filme")}${chip("film-art", "serie", U.filmArt === "serie", "📺 Serien")}${chip("film-neu-nur", "", U.filmNeu, "👀 Noch nicht gesehen")}</div>
+    ${genutzt.length > 1 ? `<div class="chips genrewahl" style="margin-top:8px">${genutzt.map((g) => chip("film-genre", g, U.filmGenre === g, GENRES[g])).join("")}</div>` : ""}` : ""}</div>
+  <div class="karte"><h2>🍿 ${U.filmArt === "serie" ? "Serien" : U.filmArt === "film" ? "Filme" : "Filme & Serien"}${U.filmGenre ? ` · ${GENRES[U.filmGenre]}` : ""} <span class="leise klein" style="font-weight:600">${treffer.length}</span></h2>
+    ${treffer.length ? treffer.map(karte).join("") : `<div class="leer">${alle.length ? "Nichts passt zum Filter." : "Noch keine Tipps. Was habt ihr zuletzt gern geschaut?"}</div>`}</div>`;
+}
+function filmFormular(f) {
+  f = f || { titel: "", art: "film", genres: [], wo: "", notiz: "" };
+  blatt(f.id ? "🎬 Tipp ändern" : "🎬 Film oder Serie empfehlen", `<form data-form="film" ${f.id ? `data-id="${f.id}"` : ""}>
+    <label class="feld"><span>Titel</span><input type="text" name="titel" maxlength="100" required value="${esc(f.titel)}" placeholder="z. B. Der Pate" autocomplete="off"></label>
+    <div class="feld"><span>Was ist es?</span><div class="chips">${[["film", "🎬 Film"], ["serie", "📺 Serie"]].map(([w, t]) => `<label class="chip ${f.art === w ? "an" : ""}" style="min-height:40px;cursor:pointer"><input type="radio" name="art" value="${w}" ${f.art === w ? "checked" : ""} hidden>${t}</label>`).join("")}</div></div>
+    <div class="feld"><span>Genre (bis zu 4)</span><div class="chips">${Object.entries(GENRES).map(([g, t]) => `<label class="chip ${f.genres.includes(g) ? "an" : ""}" style="min-height:38px;cursor:pointer"><input type="checkbox" name="genre" value="${g}" ${f.genres.includes(g) ? "checked" : ""} hidden>${t}</label>`).join("")}</div></div>
+    <label class="feld"><span>Wo zu sehen? (frei)</span><input type="text" name="wo" maxlength="40" value="${esc(f.wo)}" placeholder="z. B. Netflix, ARD-Mediathek, Kino" list="anbieter" autocomplete="off">
+      <datalist id="anbieter">${["Netflix", "Prime Video", "Disney+", "ARD-Mediathek", "ZDF-Mediathek", "Apple TV", "Sky / WOW", "RTL+", "Kino", "DVD"].map((x) => `<option value="${x}">`).join("")}</datalist></label>
+    <label class="feld"><span>Warum gut? (frei)</span><textarea name="notiz" maxlength="300" rows="2" placeholder="z. B. Perfekt für einen Sonntagabend">${esc(f.notiz)}</textarea></label>
+    ${f.id ? "" : `<div class="feld"><span>Deine Sterne</span><div class="sterne gross">${[1, 2, 3, 4, 5].map((i) => `<label><input type="radio" name="sterne" value="${i}" hidden><span>★</span></label>`).join("")}</div></div>`}
+    <button class="knopf voll">${f.id ? "Speichern" : "Empfehlen"}</button>
+    ${f.id ? `<button type="button" class="knopf rot voll" style="margin-top:10px" data-act="film-weg" data-id="${f.id}">Löschen</button>` : ""}</form>`);
 }
 
 function listeRezepte() {
@@ -466,6 +570,7 @@ function seiteFotos() {
   const anzahl = (id) => D.fotos.filter((f) => f.album === id).length;
   const titelbild = (a) => a.titelfoto || D.fotos.find((f) => f.album === a.id)?.id || "";
   return `${kopf("Fotos")}
+  ${kinderKarte()}
   ${D.alben.length ? "" : `<div class="karte leer">${istMama() ? "Leg das erste Album an, z. B. „Weihnachten 2026“. Die anderen können dann Fotos hineinlegen." : "Noch keine Alben. Neue Alben legt Mama an 🦉 – dann kann jeder Fotos dazulegen."}</div>`}
   <div class="alben">
     ${istMama() ? `<button class="album neu" data-act="album-neu"><div class="bild">＋</div><div class="unter"><b>Neues Album</b><span class="leise klein">Thema festlegen</span></div></button>` : ""}
@@ -527,6 +632,175 @@ async function fotosHochladen(dateien, album) {
   }
   const { fehler, gesamt } = U.upload; U.upload = null; render();
   meldung(fehler ? `${gesamt - fehler} von ${gesamt} Fotos hochgeladen.` : gesamt === 1 ? "Foto ist drin! 📷" : `${gesamt} Fotos sind drin! 📷`);
+}
+
+// Konfetti-Regen aus Emojis (für Erfolge in Spielen)
+function konfetti(ziel = document.body, zeichen = ["🎉", "⭐", "🎊", "✨", "💛"]) {
+  for (let n = 0; n < 28; n++) {
+    const k = document.createElement("span"); k.className = "konfetti"; k.textContent = zeichen[n % zeichen.length];
+    k.style.left = Math.random() * 100 + "%"; k.style.animationDelay = Math.random() * 0.4 + "s"; k.style.animationDuration = 1.6 + Math.random() * 1.2 + "s";
+    k.style.setProperty("--dx", (Math.random() * 120 - 60).toFixed(0) + "px"); k.style.fontSize = 18 + Math.random() * 16 + "px";
+    ziel.append(k); setTimeout(() => k.remove(), 3200);
+  }
+}
+// ---------- Spiel der Woche ----------
+function wochenStand() {
+  const sp = spielDerWoche(heute());
+  const sw = D.spielWoche && D.spielWoche.woche === sp.woche ? D.spielWoche.punkte : {};
+  const letzte = D.spielWoche && D.spielWoche.woche < sp.woche ? D.spielWoche : D.spielLetzte;
+  return { sp, liste: Object.entries(sw).sort((a, b) => b[1] - a[1]), letzte };
+}
+function rangliste(liste) {
+  return liste.map(([p, n], i) => `<span class="${p === ICH ? "ich-rang" : ""}">${i === 0 ? "👑" : `${i + 1}.`} ${tier(p, 22)} <b>${n}</b></span>`).join("");
+}
+function spielKarte() {
+  const { sp, liste, letzte } = wochenStand();
+  const sieger = letzte && Object.entries(letzte.punkte).sort((a, b) => b[1] - a[1])[0];
+  const bisTag = Z.tageZwischen(heute(), sp.bis);
+  return `<div class="karte spielkarte">
+    <div class="skarte-kopf"><span class="ssym">${sp.symbol}</span><div style="flex:1;min-width:0"><div class="klein" style="font-weight:700;color:#8a5a00">🎯 SPIEL DER WOCHE</div><h3>${esc(sp.titel)}</h3><div class="klein leise">${esc(sp.kurz)} · ${bisTag === 0 ? "nur noch heute" : `noch ${bisTag + 1} Tage`}</div></div></div>
+    ${liste.length ? `<div class="rekorde">${rangliste(liste)}</div>` : `<p class="klein leise" style="margin:8px 0 0">Noch hat keiner gespielt – sei die/der Erste!</p>`}
+    ${sieger && !liste.length ? `<p class="klein" style="margin:6px 0 0">Letzte Woche gewann ${tier(sieger[0], 18)} <b>${esc(name(sieger[0]))}</b> (${SPIELE[letzte.spiel]?.symbol || ""} ${sieger[1]})</p>` : ""}
+    <button class="knopf voll" style="margin-top:12px" data-act="spiel-start">▶ Spielen</button></div>`;
+}
+function spielStarten() {
+  // Für Tests: #spiel=eis erzwingt ein bestimmtes Spiel (die Woche bleibt dieselbe)
+  const zwang = new URLSearchParams(location.hash.slice(1)).get("spiel");
+  const sp = zwang && SPIELE[zwang] ? { ...spielDerWoche(heute()), id: zwang, ...SPIELE[zwang] } : spielDerWoche(heute());
+  const el = document.createElement("div"); el.className = "spiel spielfeld"; el.id = "betrachter";
+  el.innerHTML = `<div class="skopf"><button data-s="zu" aria-label="Beenden">✕</button><div class="punkte">⭐ 0</div><div class="sinfo leise"></div></div>
+    <div class="leinwand"><canvas></canvas>
+      <div class="sstart"><div class="gross-sym">${sp.symbol}</div><h2>${esc(sp.titel)}</h2><p>${esc(sp.regel)}</p><button class="knopf" data-s="los">Los geht's!</button></div></div>`;
+  document.body.append(el); document.body.style.overflow = "hidden";
+  const huelle = $(".leinwand", el), cv = $("canvas", el), c = cv.getContext("2d");
+  let lauf = null, raf = 0, punkte = 0, vorbei = false;
+  const api = {
+    punkte: (n) => { punkte = n; $(".punkte", el).textContent = `⭐ ${n}`; },
+    info: (t) => { $(".sinfo", el).textContent = t; },
+    ende: () => { if (!vorbei) { vorbei = true; endbild(); } },
+  };
+  const zu = () => { cancelAnimationFrame(raf); el.remove(); document.body.style.overflow = ""; render(); };
+  const start = () => {
+    $(".sstart, .sende", el)?.remove(); el.querySelector(".sende")?.remove();
+    const W = huelle.clientWidth, H = huelle.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    punkte = 0; vorbei = false; api.punkte(0); api.info("");
+    lauf = sp.start(W, H, api);
+    if (zwang) window.__lauf = lauf; // nur für Tests
+    let letzt = performance.now();
+    cancelAnimationFrame(raf);
+    const schritt = (t) => { const dt = Math.min(0.05, (t - letzt) / 1000); letzt = t; c.clearRect(0, 0, W, H); lauf.zeichne(c, dt); if (!vorbei || lauf) raf = requestAnimationFrame(schritt); };
+    raf = requestAnimationFrame(schritt);
+  };
+  const endbild = async () => {
+    const vorher = D.spielWoche?.woche === sp.woche ? D.spielWoche.punkte[ICH] ?? -1 : -1;
+    const box = document.createElement("div"); box.className = "sende";
+    box.innerHTML = `<div class="gross">${punkte}</div><p>${punkte > vorher && vorher >= 0 ? "Neuer Bestwert! 🎉" : vorher < 0 ? "Erste Runde geschafft!" : `Dein Bestwert: ${vorher}`}</p><div class="rekorde" id="sp-rang"></div>
+      <div class="reihe" style="justify-content:center;margin-top:16px"><button class="knopf" data-s="nochmal">🔄 Nochmal</button><button class="knopf sanft" data-s="zu">Fertig</button></div>`;
+    huelle.append(box);
+    if (punkte > vorher && punkte > 0) konfetti(el);
+    await aktion({ typ: "spiel_punkte", woche: sp.woche, spiel: sp.id, punkte });
+    const r = $("#sp-rang", el); if (r) r.innerHTML = rangliste(wochenStand().liste);
+  };
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-s]"); if (!b) return;
+    if (b.dataset.s === "zu") zu(); else start();
+  });
+  // Finger/Maus: Pointer-Ereignisse in Leinwand-Koordinaten umrechnen
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener("pointerdown", (e) => { if (!lauf || vorbei) return; cv.setPointerCapture(e.pointerId); lauf.runter?.(...pos(e)); e.preventDefault(); });
+  cv.addEventListener("pointermove", (e) => { if (!lauf || vorbei) return; lauf.ziehe?.(...pos(e)); });
+  cv.addEventListener("pointerup", (e) => { if (!lauf) return; lauf.hoch?.(...pos(e)); });
+  cv.addEventListener("pointercancel", () => lauf?.hoch?.(0, 0));
+}
+
+// ---------- Kinderfotos-Raten ----------
+const KINDER_START = 30;
+function kinderKarte() {
+  const n = (D.kinder || []).length, offen = n >= KINDER_START, meine = (D.kinder || []).filter((k) => k.von === ICH).length;
+  const rekorde = Object.entries(D.kinderRekord || {}).sort((a, b) => b[1].punkte / b[1].von10 - a[1].punkte / a[1].von10);
+  const up = U.kindUpload;
+  return `<div class="karte kinder">
+    <h2>👶 Kinderfotos-Raten${offen ? `<span class="leise klein" style="margin-left:auto;font-weight:600">${n} Fotos</span>` : ""}</h2>
+    ${offen ? `<button class="knopf voll gross-start" data-act="kinder-spiel">▶ Wer ist das? – Rätsel starten</button>`
+      : `<p style="margin:0 0 8px">Ladet alte Kinderfotos hoch und sagt, wer drauf ist. Die anderen sehen sie erst im Rätsel! 🤫</p>
+         <div class="fortschritt"><i style="width:${Math.round((n / KINDER_START) * 100)}%"></i></div>
+         <p class="klein" style="margin:6px 0 0;font-weight:700">${n} von ${KINDER_START} – noch ${KINDER_START - n}, dann geht's los!</p>`}
+    ${rekorde.length ? `<div class="rekorde">${rekorde.map(([p, r], i) => `<span>${i === 0 ? "👑" : ""}${tier(p, 22)} ${r.punkte}/${r.von10}</span>`).join("")}</div>` : ""}
+    ${up ? `<p style="margin:10px 0 0"><b>Lade hoch … ${up.fertig} von ${up.gesamt}</b></p>` : `<div class="reihe" style="margin-top:10px"><button class="knopf ${offen ? "sanft" : ""}" style="flex:2" data-act="kind-neu">＋ Kinderfoto</button>${meine ? `<button class="knopf sanft" style="flex:1" data-act="kind-meine">Meine (${meine})</button>` : ""}</div>`}
+  </div>`;
+}
+function kindFormular() {
+  blatt("👶 Kinderfoto hinzufügen", `<form data-form="kind">
+    <div class="feld"><span>Wer ist auf dem Foto? (bleibt geheim)</span><div class="chips">${mitglieder().map((m) => `<label class="chip" style="min-height:44px;cursor:pointer"><input type="radio" name="wer" value="${m.id}" hidden required>${tier(m.id, 20)} ${esc(m.name)}</label>`).join("")}</div></div>
+    <label class="knopf voll" style="margin-top:6px">📷 Foto(s) auswählen<input type="file" name="bilder" accept="image/*" multiple hidden data-kind-dateien></label>
+    <p class="klein leise" style="margin:8px 0 0;text-align:center">Mehrere Fotos auf einmal gehen auch – alle von derselben Person.<br>Tipp: altes Papierfoto einfach mit dem Handy abfotografieren.</p></form>`);
+}
+async function kinderHochladen(dateien, wer) {
+  if (!dateien.length || U.kindUpload) return;
+  schliesseBlatt();
+  U.kindUpload = { fertig: 0, gesamt: dateien.length, fehler: 0 }; render();
+  for (const d of dateien) {
+    try { const a = await ladeFotoHoch(d, { zweck: "kind", wer }); if (a.version) datenSetzen(a); } catch (e) { U.kindUpload.fehler++; meldung(e.message); }
+    U.kindUpload.fertig++; render();
+  }
+  const { fehler, gesamt } = U.kindUpload; U.kindUpload = null; render();
+  if (gesamt > fehler) meldung(`${gesamt - fehler === 1 ? "Kinderfoto ist" : `${gesamt - fehler} Kinderfotos sind`} drin 👶`);
+}
+function kindMeine() {
+  const meine = (D.kinder || []).filter((k) => k.von === ICH);
+  blatt("👶 Meine Kinderfotos", `<p class="klein leise" style="margin:0 0 10px">Nur du siehst deine hochgeladenen Kinderfotos hier. Antippen zum Löschen.</p>
+    <div class="gitter">${meine.map((k) => `<button data-act="kind-weg" data-id="${k.id}" style="background-image:url('${fotoUrl(k.id, true)}')" aria-label="Kinderfoto löschen"></button>`).join("")}</div>`);
+}
+
+// Das Rätsel: eigene Vollbild-Ebene mit eigenen Knöpfen (data-k), damit die normale Klick-Verteilung nicht dazwischenfunkt
+async function kinderSpiel() {
+  let runde;
+  try { runde = await anfrage(`/kinder-runde?wer=${ICH}`); } catch (e) { meldung(e.message); return; }
+  if (!runde.fotos.length) { meldung("Für dich sind noch keine Fotos von anderen da 🙈"); return; }
+  const el = document.createElement("div"); el.className = "spiel"; el.id = "betrachter";
+  document.body.append(el); document.body.style.overflow = "hidden";
+  let i = 0, punkte = 0, wartet = false;
+  const vorladen = (n) => { if (runde.fotos[n]) new Image().src = fotoUrl(runde.fotos[n]); };
+  const zu = () => { el.remove(); document.body.style.overflow = ""; render(); };
+  const frage = () => {
+    wartet = false; vorladen(i + 1);
+    el.innerHTML = `<div class="skopf"><button data-k="zu" aria-label="Beenden">✕</button><div class="punkte">⭐ ${punkte}</div><div class="leise">${i + 1} / ${runde.fotos.length}</div></div>
+      <div class="sbild"><img src="${fotoUrl(runde.fotos[i])}" alt="Kinderfoto"></div>
+      <h2 class="sfrage">Wer ist das? 🤔</h2>
+      <div class="swahl">${runde.personen.map((p) => `<button data-k="tipp" data-p="${p}">${tier(p, 34)}<span>${esc(name(p))}</span></button>`).join("")}</div>
+      <div class="sweiter"></div>`;
+  };
+  const ende = async () => {
+    const von10 = runde.fotos.length;
+    const satz = punkte === von10 ? "Perfekt! Du kennst alle! 🏆" : punkte >= von10 * 0.7 ? "Stark! Familien-Profi 🌟" : punkte >= von10 * 0.4 ? "Gar nicht schlecht! 👍" : "Die waren aber auch süß und klein! 😄";
+    el.innerHTML = `<div class="skopf"><button data-k="zu" aria-label="Schließen">✕</button></div>
+      <div class="sende"><div class="gross">${punkte} / ${von10}</div><p>${satz}</p><div class="rekorde" id="sp-rek"></div>
+      <div class="reihe" style="justify-content:center;margin-top:18px"><button class="knopf" data-k="nochmal">🔄 Nochmal</button><button class="knopf sanft" data-k="zu">Fertig</button></div></div>`;
+    if (punkte >= von10 * 0.7) konfetti(el);
+    await aktion({ typ: "kinder_rekord", punkte, von10 });
+    const rek = Object.entries(D.kinderRekord || {}).sort((a, b) => b[1].punkte / b[1].von10 - a[1].punkte / a[1].von10);
+    const box = $("#sp-rek", el); if (box) box.innerHTML = rek.map(([p, r], j) => `<span>${j === 0 ? "👑" : ""}${tier(p, 24)} ${r.punkte}/${r.von10}</span>`).join("");
+  };
+  el.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-k]"); if (!b) return;
+    const k = b.dataset.k;
+    if (k === "zu") return zu();
+    if (k === "nochmal") { zu(); return kinderSpiel(); }
+    if (k === "weiter") { i++; return i < runde.fotos.length ? frage() : ende(); }
+    if (k === "tipp" && !wartet) {
+      wartet = true; b.classList.add("gedrueckt");
+      let r; try { r = await anfrage("/kinder-raten", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: runde.fotos[i], tipp: b.dataset.p }) }); }
+      catch (err) { meldung(err.message); wartet = false; b.classList.remove("gedrueckt"); return; }
+      el.querySelectorAll("[data-k=tipp]").forEach((x) => { x.disabled = true; if (x.dataset.p === r.loesung) x.classList.add("richtig"); });
+      if (r.richtig) { punkte++; $(".punkte", el).textContent = `⭐ ${punkte}`; $(".punkte", el).classList.add("hops"); }
+      else b.classList.add("falsch");
+      $(".sfrage", el).innerHTML = r.richtig ? `Richtig! Das ist ${esc(name(r.loesung))} ${tier(r.loesung, 28)} 🎉` : `Knapp daneben – das ist ${esc(name(r.loesung))} ${tier(r.loesung, 28)}`;
+      $(".sweiter", el).innerHTML = `<button class="knopf voll" data-k="weiter">${i + 1 < runde.fotos.length ? "Weiter ›" : "Ergebnis ansehen 🏁"}</button>`;
+    }
+  });
+  frage();
 }
 
 // Großansicht mit Wischen
@@ -718,6 +992,13 @@ const AKTIONEN = {
   "neu-laden": () => location.reload(),
   "tipp-weg": () => { schreiben(L.tipp, true); render(); },
   "push-an": (el) => pushAn(el),
+  "umfrage-neu": () => umfrageFormular(),
+  "option-dazu": (el) => { const box = $("#optionen"); if (box.children.length >= 6) { meldung("Höchstens 6 Antworten"); return; } const i = document.createElement("input"); i.type = "text"; i.name = "option"; i.maxLength = 60; i.placeholder = "(frei)"; i.autocomplete = "off"; box.append(i); i.focus(); if (box.children.length >= 6) el.hidden = true; },
+  stimme: (el) => stimmeAb(el),
+  "umfrage-menue": (el) => umfrageMenue(el.dataset.id),
+  "umfrage-zu": async (el) => { schliesseBlatt(); await aktion({ typ: "umfrage_ende", id: el.dataset.id }, "Abstimmung beendet 🏁"); },
+  "umfrage-auf": async (el) => { schliesseBlatt(); await aktion({ typ: "umfrage_ende", id: el.dataset.id, wieder: true }, "Wieder offen"); },
+  "umfrage-weg": async (el) => { schliesseBlatt(); await aktion({ typ: "umfrage_loeschen", id: el.dataset.id }, "Gelöscht"); },
   "push-aus": () => pushAus(),
   "push-probe": (el) => pushProbe(el),
   "push-tipp-weg": () => { schreiben(L.pushTipp, true); render(); },
@@ -734,6 +1015,19 @@ const AKTIONEN = {
   zusage: async (el) => { if (await aktion({ typ: "termin_zusage", id: el.dataset.id, antwort: el.dataset.wert })) terminZeigen(el.dataset.id, el.dataset.am); },
   // Listen
   reiter: (el) => { U.reiter = el.dataset.reiter; U.rezept = ""; render(); },
+  "film-neu": () => filmFormular(),
+  "kind-neu": () => kindFormular(),
+  "kind-meine": () => kindMeine(),
+  "kind-weg": async (el) => { if (await aktion({ typ: "kind_loeschen", id: el.dataset.id }, "Kinderfoto gelöscht")) kindMeine(); },
+  "kinder-spiel": () => kinderSpiel(),
+  "spiel-start": () => spielStarten(),
+  "film-mehr": (el) => filmFormular((D.filme || []).find((f) => f.id === el.dataset.id)),
+  "film-weg": async (el) => { schliesseBlatt(); await aktion({ typ: "film_loeschen", id: el.dataset.id }, "Gelöscht"); },
+  "film-art": (el) => { U.filmArt = el.dataset.wert; render(); },
+  "film-genre": (el) => { U.filmGenre = U.filmGenre === el.dataset.wert ? "" : el.dataset.wert; render(); },
+  "film-neu-nur": () => { U.filmNeu = !U.filmNeu; render(); },
+  "film-gesehen": async (el) => { const f = D.filme.find((x) => x.id === el.dataset.id); if (!f) return; f.gesehen = f.gesehen.includes(ICH) ? f.gesehen.filter((x) => x !== ICH) : [...f.gesehen, ICH]; render(); await aktion({ typ: "film_gesehen", id: f.id }); },
+  "film-sterne": async (el) => { const f = D.filme.find((x) => x.id === el.dataset.id); if (!f) return; const n = +el.dataset.n; if (n) f.sterne[ICH] = n; else delete f.sterne[ICH]; render(); await aktion({ typ: "film_sterne", id: f.id, sterne: n }); },
   abhaken: (el) => aktion({ typ: "liste_abhaken", id: el.dataset.id }),
   uebernehmen: (el) => aktion({ typ: "liste_uebernehmen", id: el.dataset.id }),
   erledigte: () => { U.zeigeErledigt = !U.zeigeErledigt; render(); },
@@ -783,6 +1077,17 @@ const FORMULARE = {
     const ok = f.dataset.id ? await aktion({ typ: "termin_aendern", id: f.dataset.id, ...a }, "Gespeichert ✓") : await aktion({ typ: "termin_neu", ...a }, "Eingetragen ✓");
     if (ok) { schliesseBlatt(); U.tag = a.datum; U.monat = { j: +a.datum.slice(0, 4), m: +a.datum.slice(5, 7) }; render(); }
   },
+  film: async (f, w) => {
+    const fd = new FormData(f), id = f.dataset.id;
+    const a = { typ: id ? "film_aendern" : "film_neu", id, titel: w.titel, art: w.art || "film", genres: fd.getAll("genre"), wo: w.wo, notiz: w.notiz, sterne: +w.sterne || 0 };
+    if (a.genres.length > 4) { meldung("Bitte höchstens 4 Genres"); return; }
+    if (await aktion(a, id ? "Gespeichert ✓" : "Danke für den Tipp 🍿")) { schliesseBlatt(); U.reiter = "filme"; render(); }
+  },
+  umfrage: async (f, w) => {
+    const optionen = new FormData(f).getAll("option").map((x) => x.trim()).filter(Boolean);
+    if (optionen.length < 2) { meldung("Bitte mindestens 2 Antworten eintragen"); return; }
+    if (await aktion({ typ: "umfrage_neu", frage: w.frage, optionen, mehrere: !!w.mehrere }, "Abstimmung läuft 🗳️")) { schliesseBlatt(); U.scrollOben = true; render(); }
+  },
   aufgabe: async (f, w) => { if (await aktion({ typ: "liste_neu", liste: "aufgaben", text: w.text, bis: w.bis, fuer: new FormData(f).getAll("fuer") }, "Aufgabe ist drin ✓")) { f.reset(); } },
   wunsch: async (f, w) => { if (await aktion({ typ: "liste_neu", liste: "wuensche", text: w.text, link: w.link }, "Auf deinem Wunschzettel 🎁")) f.reset(); },
   eintrag: async (f, w) => { if (await aktion({ typ: "liste_aendern", id: f.dataset.id, text: w.text, notiz: w.notiz, ...(f.querySelector("[name=fuer]") ? { fuer: new FormData(f).getAll("fuer") } : {}), ...(w.bis !== undefined ? { bis: w.bis } : {}), ...(w.link !== undefined ? { link: w.link } : {}) }, "Gespeichert ✓")) schliesseBlatt(); },
@@ -813,6 +1118,13 @@ document.addEventListener("submit", async (e) => {
 document.addEventListener("change", (e) => {
   const chip = e.target.closest?.("label.chip");
   if (chip && e.target.type === "checkbox") chip.classList.toggle("an", e.target.checked);
+  if (chip && e.target.type === "radio") chip.parentElement.querySelectorAll("label.chip").forEach((c) => c.classList.toggle("an", c.contains(e.target)));
+  if (e.target.name === "sterne" && e.target.type === "radio") { const n = +e.target.value; e.target.closest(".sterne").querySelectorAll("label").forEach((l, i) => l.classList.toggle("an", i < n)); }
+  if (e.target.matches?.("[data-kind-dateien]")) {
+    const wer = e.target.form?.querySelector("input[name=wer]:checked")?.value;
+    if (!wer) { meldung("Bitte erst antippen, wer auf dem Foto ist"); e.target.value = ""; return; }
+    kinderHochladen([...e.target.files], wer); e.target.value = ""; return;
+  }
   const u = e.target.closest("[data-upload]");
   if (u) { fotosHochladen([...u.files], u.dataset.upload); u.value = ""; }
 });
