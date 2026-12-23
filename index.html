@@ -168,6 +168,11 @@ input:focus,textarea:focus{outline:3px solid color-mix(in srgb,var(--akzent) 45%
 .zutat{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--linie)}
 .zutat:first-child{border-top:0}
 .zutat.weg span{text-decoration:line-through;color:var(--leise)}
+.register{position:sticky;top:calc(var(--oben) + 4px);z-index:2;display:flex;flex-wrap:wrap;gap:5px;padding:8px;margin:0 -6px 10px;background:#fbf6ee;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.register button{min-width:36px;height:36px;border-radius:10px;background:#efe3cf;font-weight:800;color:#6b4a22}
+.registerblatt{position:relative;border-left:4px solid #e7d6bb;padding-left:12px;margin:14px 0 6px;scroll-margin-top:70px}
+.reiterkante{position:absolute;left:-4px;top:-12px;background:var(--akzent);color:#fff;font-weight:800;font-size:15px;padding:2px 10px;border-radius:0 8px 8px 0}
+.registerblatt .zeile:first-of-type{padding-top:18px}
 .wunsch-person{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>

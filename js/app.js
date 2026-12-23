@@ -212,8 +212,8 @@ function seiteStart(th) {
     ? `<div class="karte"><h3>📲 Als App aufs iPhone</h3><p style="margin:0 0 12px">Tippe unten in Safari auf <b>Teilen</b> (das Viereck mit Pfeil ⬆️) und dann auf <b>„Zum Home-Bildschirm“</b>. Dann ist das Familiennest wie eine richtige App da.</p><button class="knopf klein sanft" data-act="tipp-weg">Verstanden</button></div>` : "";
   const bald = Z.kommende(D.termine, h, { anzahl: 5, tage: 60 });
   const geburtstage = Z.kommende(D.termine, h, { anzahl: 3, tage: 45, filter: (x) => x.art === "geburtstag" });
-  const meine = D.liste.filter((x) => x.liste === "aufgaben" && !x.erledigt && x.uebernimmt === ICH);
-  const offen = D.liste.filter((x) => x.liste === "aufgaben" && !x.erledigt && !x.uebernimmt);
+  const meine = D.liste.filter((x) => x.liste === "aufgaben" && !x.erledigt && (x.uebernimmt === ICH || (!x.uebernimmt && x.fuer?.includes(ICH))));
+  const offen = D.liste.filter((x) => x.liste === "aufgaben" && !x.erledigt && !x.uebernimmt && !x.fuer?.includes(ICH));
   const fotos = D.fotos.slice(0, 12);
   return `
   <div class="kopf" style="margin-bottom:0"><span style="flex:1"></span><button class="ich" data-act="einstellungen" aria-label="Einstellungen">${tier(ICH, 32)}</button></div>
@@ -223,7 +223,7 @@ function seiteStart(th) {
     ${bald.length ? bald.map(({ t, am }) => terminZeile(t, am)).join("") : `<div class="leer">Nichts in den nächsten Wochen.<br><button class="knopf klein" style="margin-top:10px" data-act="termin-neu">＋ Termin eintragen</button></div>`}</div>
   ${geburtstage.length ? `<div class="karte"><h2>🎂 Geburtstage bald</h2>${geburtstage.map(({ t, am }) => { const a = Z.alter(t, am); const n = Z.tageZwischen(h, am); return `<div class="zeile"><span style="font-size:28px">🎂</span><div class="haupt"><div class="titel">${esc(t.titel)}${a ? ` wird ${a}` : ""}</div><div class="info">${Z.schoenesDatum(am, h)}${n > 1 ? ` · in ${n} Tagen` : ""}</div></div></div>`; }).join("")}</div>` : ""}
   ${meine.length || offen.length ? `<div class="karte"><h2>✅ Aufgaben<button class="mehr" data-act="geh" data-seite="listen" data-reiter="aufgaben">Alle ›</button></h2>
-    ${meine.length ? `<p style="margin:0 0 6px"><b>Du kümmerst dich um:</b></p>${meine.map((x) => `<div class="zeile"><span>🙋</span><div class="haupt"><div class="titel">${esc(x.text)}</div>${x.bis ? `<div class="info">bis ${Z.schoenesDatum(x.bis, h)}</div>` : ""}</div></div>`).join("")}` : ""}
+    ${meine.length ? `<p style="margin:0 0 6px"><b>Für dich:</b></p>${meine.map((x) => `<div class="zeile"><span>${x.uebernimmt === ICH ? "🙋" : "👉"}</span><div class="haupt"><div class="titel">${esc(x.text)}</div>${x.bis ? `<div class="info">bis ${Z.schoenesDatum(x.bis, h)}</div>` : ""}</div></div>`).join("")}` : ""}
     ${offen.length ? `<p class="leise" style="margin:${meine.length ? "10px" : "0"} 0 0">${offen.length === 1 ? "1 Aufgabe sucht" : `${offen.length} Aufgaben suchen`} noch jemanden.</p>` : ""}</div>` : ""}
   ${fotos.length ? `<div class="karte"><h2>📷 Neueste Fotos<button class="mehr" data-act="geh" data-seite="fotos">Alben ›</button></h2><div class="vorschau">${fotos.map((f) => `<button data-act="foto-zeigen" data-id="${f.id}" data-quelle="neu" style="background-image:url('${fotoUrl(f.id, true)}')" aria-label="Foto von ${esc(name(f.von))}"></button>`).join("")}</div></div>` : ""}
   `;
@@ -324,6 +324,7 @@ function seiteListen() {
   return `${kopf("Listen")}<div class="reiter">${reiter("aufgaben", "✅ Aufgaben")}${reiter("wuensche", "🎁 Wünsche")}${reiter("rezepte", "🍲 Rezepte")}</div>${inhalt}`;
 }
 
+const personenWahl = (gewaehlt) => `<div class="chips">${mitglieder().map((p) => `<label class="chip ${(gewaehlt || []).includes(p.id) ? "an" : ""}" style="min-height:40px;cursor:pointer"><input type="checkbox" name="fuer" value="${p.id}" ${(gewaehlt || []).includes(p.id) ? "checked" : ""} hidden>${tier(p.id, 18)} ${esc(p.name)}</label>`).join("")}</div>`;
 function listeAufgaben() {
   const h = heute();
   const alle = D.liste.filter((x) => x.liste === "aufgaben");
@@ -336,10 +337,11 @@ function listeAufgaben() {
     const spaet = x.bis && !x.erledigt && x.bis < h;
     return `<div class="zeile ${x.erledigt ? "erledigt" : ""}"><button class="haken ${x.erledigt ? "an" : ""}" data-act="abhaken" data-id="${x.id}" aria-label="${x.erledigt ? "Wieder öffnen" : "Erledigt"}">${x.erledigt ? "✓" : ""}</button>
       <div class="haupt"><div class="titel">${esc(x.text)}</div>${x.notiz ? `<div class="info" style="white-space:pre-wrap">${esc(x.notiz)}</div>` : ""}
-      <div class="chips" style="margin-top:6px">${x.bis ? `<span class="chip ${spaet ? "warn" : ""}">⏰ ${spaet ? "überfällig: " : "bis "}${esc(Z.schoenesDatum(x.bis, h))}</span>` : ""}${ueber}<span class="chip" style="background:none;padding-left:0">${tier(x.von, 16)}</span></div></div>
+      <div class="chips" style="margin-top:6px">${x.fuer?.length ? `<span class="chip" style="background:#e7f0fb">👉 für ${x.fuer.map((p) => `${tier(p, 16)} ${esc(name(p))}`).join(", ")}</span>` : ""}${x.bis ? `<span class="chip ${spaet ? "warn" : ""}">⏰ ${spaet ? "überfällig: " : "bis "}${esc(Z.schoenesDatum(x.bis, h))}</span>` : ""}${ueber}<span class="chip" style="background:none;padding-left:0">${tier(x.von, 16)}</span></div></div>
       ${x.von === ICH ? `<button class="chip" data-act="eintrag-mehr" data-id="${x.id}" aria-label="Mehr">⋯</button>` : ""}</div>`;
   };
   return `<form class="karte" data-form="aufgabe"><h2>Neue Aufgabe</h2><label class="feld"><input type="text" name="text" maxlength="120" required placeholder="z. B. Tisch fürs Familienessen reservieren" enterkeyhint="done"></label>
+    <div class="feld"><span>Für wen? (frei)</span>${personenWahl([])}</div>
     <div class="zweispaltig"><label class="feld" style="margin:0"><span>Bis wann? (frei)</span><input type="date" name="bis"></label><div style="display:flex;align-items:flex-end"><button class="knopf voll">＋ Dazu</button></div></div></form>
   <div class="karte"><h2>Offen (${offen.length})</h2>${offen.length ? offen.map(zeile).join("") : `<div class="leer">Alles erledigt! 🎉</div>`}</div>
   ${fertig.length ? `<div class="karte"><h2><button data-act="erledigte" style="font-weight:750;display:flex;gap:8px;width:100%">${U.zeigeErledigt ? "▾" : "▸"} Erledigt (${fertig.length})</button></h2>${U.zeigeErledigt ? fertig.map(zeile).join("") : ""}</div>` : ""}`;
@@ -372,14 +374,19 @@ function listeRezepte() {
     <button class="knopf voll" style="margin-top:10px" data-act="rezept-neu">＋ Rezept eintragen</button></div>
   <div class="karte" id="rliste">${rezeptTreffer()}</div>`;
 }
+const registerBuchstabe = (titel) => { const b = titel.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase(); return /[A-Z]/.test(b) ? b : "#"; };
 function rezeptTreffer() {
   const s = U.suche.trim().toLowerCase();
-  const liste = D.rezepte.filter((r) => !s || r.titel.toLowerCase().includes(s) || r.zutaten.toLowerCase().includes(s)).sort((a, b) => a.titel.localeCompare(b.titel, "de"));
-  return `<h2>🍲 Familienrezepte (${D.rezepte.length})</h2>
-  ${liste.length ? liste.map((r) => `<button class="zeile" style="width:100%;text-align:left" data-act="rezept-zeigen" data-id="${r.id}">
-    ${r.foto ? `<span style="flex:none;width:64px;height:64px;border-radius:12px;background:#eee url('${fotoUrl(r.foto, true)}') center/cover"></span>` : `<span style="flex:none;width:64px;height:64px;border-radius:12px;background:#f3eee6;display:grid;place-items:center;font-size:30px">🍲</span>`}
-    <div class="haupt"><div class="titel">${esc(r.titel)}</div><div class="info">${tier(r.von, 16)} ${esc(name(r.von))}${r.dauer ? ` · ⏱️ ${esc(r.dauer)}` : ""}${r.portionen ? ` · 🍽️ ${esc(r.portionen)}` : ""}</div></div><span class="leise">›</span></button>`).join("")
-    : `<div class="leer">${s ? "Nichts gefunden." : "Noch keine Rezepte. Wer fängt an? 👩‍🍳"}</div>`}`;
+  const liste = D.rezepte.filter((r) => !s || r.titel.toLowerCase().includes(s) || r.zutaten.toLowerCase().includes(s)).sort((a, b) => a.titel.localeCompare(b.titel, "de", { sensitivity: "base" }));
+  const gruppen = [];
+  for (const r of liste) { const b = registerBuchstabe(r.titel); if (!gruppen.length || gruppen.at(-1).b !== b) gruppen.push({ b, r: [] }); gruppen.at(-1).r.push(r); }
+  const zeile = (r) => `<button class="zeile" style="width:100%;text-align:left" data-act="rezept-zeigen" data-id="${r.id}">
+    ${r.foto || r.original ? `<span style="flex:none;width:64px;height:64px;border-radius:12px;background:#eee url('${fotoUrl(r.foto || r.original, true)}') center/cover"></span>` : `<span style="flex:none;width:64px;height:64px;border-radius:12px;background:#f3eee6;display:grid;place-items:center;font-size:30px">🍲</span>`}
+    <div class="haupt"><div class="titel">${esc(r.titel)}${r.original ? " 📜" : ""}</div><div class="info">${tier(r.von, 16)} ${esc(name(r.von))}${r.dauer ? ` · ⏱️ ${esc(r.dauer)}` : ""}${r.portionen ? ` · 🍽️ ${esc(r.portionen)}` : ""}</div></div><span class="leise">›</span></button>`;
+  if (!liste.length) return `<h2>📒 Rezeptordner</h2><div class="leer">${s ? "Nichts gefunden." : "Noch keine Rezepte. Wer fängt an? 👩‍🍳"}</div>`;
+  return `<h2>📒 Rezeptordner <span class="leise klein" style="font-weight:600">${D.rezepte.length} Rezepte</span></h2>
+    ${gruppen.length > 1 ? `<div class="register">${gruppen.map((g) => `<button data-act="register" data-b="${g.b}">${g.b}</button>`).join("")}</div>` : ""}
+    ${gruppen.map((g) => `<div class="registerblatt" id="reg-${g.b}"><div class="reiterkante">${g.b}</div>${g.r.map(zeile).join("")}</div>`).join("")}`;
 }
 
 function rezeptAnsicht() {
@@ -394,13 +401,18 @@ function rezeptAnsicht() {
     <p class="leise" style="margin:6px 0 0">${tier(r.von, 20)} von ${esc(name(r.von))}${r.dauer ? ` · ⏱️ ${esc(r.dauer)}` : ""}${r.portionen ? ` · 🍽️ ${esc(r.portionen)}` : ""}</p></div>
   ${zutaten.length ? `<div class="karte"><h2>🧺 Zutaten</h2><p class="klein leise" style="margin:-4px 0 6px">Antippen zum Abhaken beim Kochen.</p>${zutaten.map((z, i) => `<button class="zutat ${weg.has(i) ? "weg" : ""}" style="width:100%;text-align:left" data-act="zutat" data-i="${i}"><span class="haken ${weg.has(i) ? "an" : ""}" style="width:28px;height:28px">${weg.has(i) ? "✓" : ""}</span><span>${esc(z)}</span></button>`).join("")}</div>` : ""}
   ${schritte.length ? `<div class="karte"><h2>👩‍🍳 Zubereitung</h2>${schritte.length > 1 ? `<ol class="schritte">${schritte.map((s) => `<li>${esc(s).replace(/\n/g, "<br>")}</li>`).join("")}</ol>` : `<p style="white-space:pre-wrap;margin:0">${esc(schritte[0])}</p>`}</div>` : ""}
+  ${r.original ? `<button class="knopf voll sanft" style="margin-bottom:14px" data-act="bild-zeigen" data-id="${r.original}">📜 Original-Karte ansehen</button>` : ""}
   ${r.von === ICH ? `<div class="reihe"><button class="knopf sanft" data-act="rezept-bearbeiten" data-id="${r.id}">✏️ Ändern</button><button class="knopf rot" data-act="rezept-loeschen" data-id="${r.id}">🗑️ Löschen</button></div>` : ""}`;
 }
 
 function rezeptFormular(r) {
   const neu = !r;
-  r = r || { titel: "", portionen: "", dauer: "", zutaten: "", zubereitung: "", foto: "" };
-  blatt(neu ? "Neues Rezept" : "Rezept ändern", `<form data-form="rezept" data-id="${neu ? "" : r.id}" data-foto="${r.foto}">
+  r = r || { titel: "", portionen: "", dauer: "", zutaten: "", zubereitung: "", foto: "", original: "" };
+  blatt(neu ? "Neues Rezept" : "Rezept ändern", `<form data-form="rezept" data-id="${neu ? "" : r.id}" data-foto="${r.foto}" data-original="${r.original || ""}">
+    <div class="karte" style="background:#fff7e0;border:2px dashed #e0b44c;box-shadow:none;padding:14px">
+      <label class="knopf voll" id="lesen-knopf">📸 Handgeschriebenes Rezept abfotografieren<input type="file" accept="image/*" name="karte" hidden></label>
+      <p class="klein leise" id="lesen-info" style="margin:8px 0 0;text-align:center">${r.original ? "✓ Original-Karte ist gespeichert. Neues Foto = neu einlesen." : "Die Felder füllen sich dann von selbst – bitte danach kurz prüfen."}</p>
+    </div>
     <label class="feld"><span>Name des Gerichts</span><input type="text" name="titel" value="${esc(r.titel)}" maxlength="80" required placeholder="z. B. Mamas Rouladen"></label>
     <div class="feld"><span>Foto (frei)</span><div class="reihe"><label class="knopf sanft" style="flex:1">📷 ${r.foto ? "Foto ändern" : "Foto wählen"}<input type="file" accept="image/*" name="bild" hidden></label></div><p class="klein leise" id="foto-info" style="margin:6px 0 0"></p></div>
     <div class="zweispaltig"><label class="feld"><span>Portionen</span><input type="text" name="portionen" value="${esc(r.portionen)}" maxlength="30" placeholder="4 Personen"></label><label class="feld"><span>Dauer</span><input type="text" name="dauer" value="${esc(r.dauer)}" maxlength="30" placeholder="1 Stunde"></label></div>
@@ -409,7 +421,33 @@ function rezeptFormular(r) {
     <button class="knopf voll">${neu ? "Ins Rezeptbuch" : "Speichern"}</button></form>`, (el) => {
     const f = $("form", el);
     f.bild.addEventListener("change", () => { $("#foto-info", el).textContent = f.bild.files[0] ? "✓ Foto ausgewählt" : ""; });
+    f.karte.addEventListener("change", () => { const d = f.karte.files[0]; f.karte.value = ""; if (d) karteLesen(d, f, el); });
   });
+}
+
+// Foto der handgeschriebenen Karte: KI liest es (kostenlos über Cloudflare), Original wird mitgespeichert
+async function karteLesen(datei, f, el) {
+  const info = $("#lesen-info", el), knopf = $("#lesen-knopf", el);
+  f.dataset.liest = "1"; knopf.style.opacity = ".6";
+  info.innerHTML = "⏳ Ich lese das Rezept … (dauert ein paar Sekunden)";
+  try {
+    const bild = await verkleinere(datei, 1800, 0.85);
+    const [gelesen, original] = await Promise.all([
+      anfrage("/rezept-lesen", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: bild.blob }),
+      ladeFotoHoch(datei, { zweck: "rezept" }).catch(() => null),
+    ]);
+    const r = gelesen.rezept;
+    if (r.titel) f.titel.value = r.titel;
+    if (r.portionen) f.portionen.value = r.portionen;
+    if (r.dauer) f.dauer.value = r.dauer;
+    if (r.zutaten.length) f.zutaten.value = r.zutaten.join("\n");
+    if (r.schritte.length) f.zubereitung.value = r.schritte.join("\n\n");
+    if (original?.id) f.dataset.original = original.id;
+    info.innerHTML = `✅ Gelesen! Bitte kurz prüfen.${r.unsicher.length ? `<br><b>Unsicher:</b> ${r.unsicher.map(esc).join(", ")}` : ""}${original?.id ? "<br>📜 Die Original-Karte wird beim Rezept aufbewahrt." : ""}`;
+    f.titel.scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e) {
+    info.innerHTML = `😕 ${esc(e.message)}<br>Du kannst es nochmal versuchen oder selbst eintippen.`;
+  } finally { delete f.dataset.liest; knopf.style.opacity = ""; }
 }
 
 // ---------- Fotos ----------
@@ -524,6 +562,14 @@ function fotoZeigen(id, quelle) {
   zeig();
 }
 
+// Einzelnes Bild groß (z. B. Original-Rezeptkarte), mit Zoomen per Fingern
+function bildZeigen(id) {
+  const el = document.createElement("div"); el.className = "betrachter"; el.id = "betrachter";
+  el.innerHTML = `<div class="oben"><button data-b="zu" aria-label="Schließen">✕</button><b style="flex:1">📜 Original-Karte</b></div><div class="flaeche" style="touch-action:pinch-zoom;overflow:auto"><img src="${fotoUrl(id)}" alt="Original-Rezeptkarte"></div>`;
+  document.body.append(el); document.body.style.overflow = "hidden";
+  el.addEventListener("click", (e) => { if (e.target.closest("[data-b=zu]")) { el.remove(); document.body.style.overflow = ""; } });
+}
+
 // ---------- Einstellungen und Ansage ----------
 function einstellungen() {
   const abo = `webcal://${SERVER.replace(/^https:\/\//, "")}/kalender.ics?k=${encodeURIComponent(CODE)}`;
@@ -570,12 +616,13 @@ const AKTIONEN = {
     const x = D.liste.find((e) => e.id === el.dataset.id); if (!x) return;
     blatt(x.liste === "wuensche" ? "Wunsch" : "Aufgabe", `<form data-form="eintrag" data-id="${x.id}">
       <label class="feld"><span>Text</span><input type="text" name="text" value="${esc(x.text)}" maxlength="120" required></label>
-      ${x.liste === "aufgaben" ? `<label class="feld"><span>Bis wann? (frei)</span><input type="date" name="bis" value="${x.bis}"></label>` : `<label class="feld"><span>Link (frei)</span><input type="url" name="link" value="${esc(x.link)}" autocapitalize="off"></label>`}
+      ${x.liste === "aufgaben" ? `<div class="feld"><span>Für wen? (frei)</span>${personenWahl(x.fuer)}</div><label class="feld"><span>Bis wann? (frei)</span><input type="date" name="bis" value="${x.bis}"></label>` : `<label class="feld"><span>Link (frei)</span><input type="url" name="link" value="${esc(x.link)}" autocapitalize="off"></label>`}
       <label class="feld"><span>Notiz (frei)</span><textarea name="notiz" maxlength="500" rows="3">${esc(x.notiz)}</textarea></label>
       <button class="knopf voll">Speichern</button></form><button class="knopf rot voll" style="margin-top:10px" data-act="eintrag-loeschen" data-id="${x.id}">🗑️ Löschen</button>`);
   },
   "eintrag-loeschen": (el) => frage("Diesen Eintrag löschen?", "Löschen", () => aktion({ typ: "liste_loeschen", id: el.dataset.id }, "Gelöscht")),
   "rezept-neu": () => rezeptFormular(null),
+  register: (el) => document.getElementById("reg-" + el.dataset.b)?.scrollIntoView({ behavior: "smooth", block: "start" }),
   "rezept-zeigen": (el) => { U.rezept = el.dataset.id; U.scrollOben = true; render(); },
   "rezept-zurueck": () => { U.rezept = ""; U.reiter = "rezepte"; render(); },
   "rezept-bearbeiten": (el) => rezeptFormular(D.rezepte.find((r) => r.id === el.dataset.id)),
@@ -592,6 +639,7 @@ const AKTIONEN = {
     frage("Dieses (leere) Album löschen?", "Löschen", async () => { if (await aktion({ typ: "album_loeschen", id: el.dataset.id }, "Album gelöscht")) { U.album = ""; render(); } });
   },
   "foto-zeigen": (el) => fotoZeigen(el.dataset.id, el.dataset.quelle),
+  "bild-zeigen": (el) => bildZeigen(el.dataset.id),
 };
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
@@ -609,9 +657,9 @@ const FORMULARE = {
     const ok = f.dataset.id ? await aktion({ typ: "termin_aendern", id: f.dataset.id, ...a }, "Gespeichert ✓") : await aktion({ typ: "termin_neu", ...a }, "Eingetragen ✓");
     if (ok) { schliesseBlatt(); U.tag = a.datum; U.monat = { j: +a.datum.slice(0, 4), m: +a.datum.slice(5, 7) }; render(); }
   },
-  aufgabe: async (f, w) => { if (await aktion({ typ: "liste_neu", liste: "aufgaben", text: w.text, bis: w.bis }, "Aufgabe ist drin ✓")) { f.reset(); } },
+  aufgabe: async (f, w) => { if (await aktion({ typ: "liste_neu", liste: "aufgaben", text: w.text, bis: w.bis, fuer: new FormData(f).getAll("fuer") }, "Aufgabe ist drin ✓")) { f.reset(); } },
   wunsch: async (f, w) => { if (await aktion({ typ: "liste_neu", liste: "wuensche", text: w.text, link: w.link }, "Auf deinem Wunschzettel 🎁")) f.reset(); },
-  eintrag: async (f, w) => { if (await aktion({ typ: "liste_aendern", id: f.dataset.id, text: w.text, notiz: w.notiz, ...(w.bis !== undefined ? { bis: w.bis } : {}), ...(w.link !== undefined ? { link: w.link } : {}) }, "Gespeichert ✓")) schliesseBlatt(); },
+  eintrag: async (f, w) => { if (await aktion({ typ: "liste_aendern", id: f.dataset.id, text: w.text, notiz: w.notiz, ...(f.querySelector("[name=fuer]") ? { fuer: new FormData(f).getAll("fuer") } : {}), ...(w.bis !== undefined ? { bis: w.bis } : {}), ...(w.link !== undefined ? { link: w.link } : {}) }, "Gespeichert ✓")) schliesseBlatt(); },
   ansage: async (f, w) => { if (await aktion({ typ: "ansage", text: w.text }, w.text.trim() ? "Alle sehen jetzt deine Ansage 📣" : "Ansage entfernt")) schliesseBlatt(); },
   album: async (f, w) => {
     const ok = f.dataset.id ? await aktion({ typ: "album_aendern", id: f.dataset.id, titel: w.titel, beschreibung: w.beschreibung }, "Gespeichert ✓")
@@ -623,7 +671,8 @@ const FORMULARE = {
     try {
       let foto = f.dataset.foto || "";
       if (f.bild.files[0]) { knopf.textContent = "Lade Foto hoch …"; foto = (await ladeFotoHoch(f.bild.files[0], { zweck: "rezept" })).id; }
-      const a = { titel: w.titel, portionen: w.portionen, dauer: w.dauer, zutaten: w.zutaten, zubereitung: w.zubereitung, foto };
+      if (f.dataset.liest) { meldung("Moment, das Rezept wird noch gelesen …"); return; }
+      const a = { titel: w.titel, portionen: w.portionen, dauer: w.dauer, zutaten: w.zutaten, zubereitung: w.zubereitung, foto, original: f.dataset.original || "" };
       const ok = f.dataset.id ? await aktion({ typ: "rezept_aendern", id: f.dataset.id, ...a }, "Gespeichert ✓") : await aktion({ typ: "rezept_neu", ...a }, "Im Rezeptbuch 🍲");
       if (ok) { schliesseBlatt(); if (!f.dataset.id) U.rezept = D.rezepte.at(-1)?.id || ""; U.scrollOben = true; render(); }
     } catch (e) { meldung(e.message); } finally { knopf.disabled = false; knopf.textContent = f.dataset.id ? "Speichern" : "Ins Rezeptbuch"; }
@@ -636,6 +685,8 @@ document.addEventListener("submit", async (e) => {
   try { await FORMULARE[f.dataset.form]?.(f, formWerte(f)); } finally { delete f.dataset.busy; }
 });
 document.addEventListener("change", (e) => {
+  const chip = e.target.closest?.("label.chip");
+  if (chip && e.target.type === "checkbox") chip.classList.toggle("an", e.target.checked);
   const u = e.target.closest("[data-upload]");
   if (u) { fotosHochladen([...u.files], u.dataset.upload); u.value = ""; }
 });
