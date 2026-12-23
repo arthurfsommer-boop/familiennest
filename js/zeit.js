@@ -93,12 +93,12 @@ export function monatsRaster(j, m) { // m = 1..12
 
 // ---------- Jahreszeiten und Feste ----------
 export const THEMEN = {
-  advent:      { dunkel: true,  bg: "linear-gradient(170deg,#0d1e38 0%,#18355e 55%,#2a4c7c 100%)", akzent: "#e0b44c", deko: "🕯️ ✨ ⭐", partikel: "schnee" },
-  weihnachten: { dunkel: true,  bg: "linear-gradient(170deg,#4a0a14 0%,#7d1424 50%,#a11d2f 100%)", akzent: "#f0c65a", deko: "🎄 🎁 ⭐", partikel: "schnee" },
-  zwischen:    { dunkel: true,  bg: "linear-gradient(170deg,#22313f 0%,#36506a 60%,#4d6e8e 100%)", akzent: "#a8d8f0", deko: "❄️ ☕ 🕯️", partikel: "schnee" },
+  advent:      { dunkel: true,  bg: "linear-gradient(170deg,#24110d 0%,#47201a 50%,#6e2d1f 100%)", akzent: "#e8a93c", deko: "🕯️ ✨ ⭐", partikel: "schnee" },
+  weihnachten: { dunkel: true,  bg: "linear-gradient(170deg,#3f0a10 0%,#741624 50%,#9c3424 100%)", akzent: "#f0c65a", deko: "🎄 🎁 ⭐", partikel: "schnee" },
+  zwischen:    { dunkel: true,  bg: "linear-gradient(170deg,#25180f 0%,#45301f 55%,#6a4a31 100%)", akzent: "#f0b860", deko: "❄️ ☕ 🕯️", partikel: "schnee" },
   silvester:   { dunkel: true,  bg: "linear-gradient(170deg,#06081c 0%,#141a44 60%,#2a2463 100%)", akzent: "#ffd166", deko: "🎆 🥂 ✨", partikel: "feuerwerk" },
   neujahr:     { dunkel: true,  bg: "linear-gradient(170deg,#0a0d2a 0%,#1d2a5e 60%,#3c4f8f 100%)", akzent: "#ffd166", deko: "🎆 🍀 ✨", partikel: "feuerwerk" },
-  winter:      { dunkel: false, bg: "linear-gradient(170deg,#a9cbe3 0%,#d3e5f2 55%,#eef5fa 100%)", akzent: "#245f8c", deko: "❄️ ⛄ 🧣", partikel: "schnee" },
+  winter:      { dunkel: false, bg: "linear-gradient(170deg,#e6d6c2 0%,#f1e6d6 55%,#f9f3ea 100%)", akzent: "#8e4a2a", deko: "❄️ ⛄ 🧣", partikel: "schnee" },
   karneval:    { dunkel: true,  bg: "linear-gradient(160deg,#1765a8 0%,#5c3d99 50%,#c2306a 100%)", akzent: "#ffcf33", deko: "🎭 🎉 🎊", partikel: "konfetti" },
   valentin:    { dunkel: false, bg: "linear-gradient(170deg,#ffc9d6 0%,#ffe2e9 60%,#fff3f6 100%)", akzent: "#c2255c", deko: "💕 🌹 💌", partikel: "herzen" },
   ostern:      { dunkel: false, bg: "linear-gradient(170deg,#d9f2c4 0%,#f3f9d9 55%,#fff5d8 100%)", akzent: "#4f8f37", deko: "🐣 🌷 🥚", partikel: "blueten" },

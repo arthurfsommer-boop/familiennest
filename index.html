@@ -8,22 +8,32 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Familiennest">
-<meta name="theme-color" content="#18355e">
+<meta name="theme-color" content="#47201a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="nest-180.png">
 <link rel="icon" href="nest-180.png">
 <style>
 :root{
   --bg:linear-gradient(170deg,#0d1e38,#2a4c7c); --akzent:#e0b44c; --hero:#fff; --hero2:rgba(255,255,255,.82);
-  --karte:rgba(255,253,248,.96); --text:#2b2620; --leise:#7a7065; --linie:rgba(60,40,20,.12);
+  --karte:#fffaf1; --papier:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"); --holz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='h'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .18 0 0 0 0 .08 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23h)'/%3E%3C/svg%3E"); --text:#2b2620; --leise:#7a7065; --linie:rgba(60,40,20,.12);
   --gruen:#2f8a4c; --rot:#c0392b; --radius:20px;
   --unten:env(safe-area-inset-bottom,0px); --oben:env(safe-area-inset-top,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;min-height:100%}
-body{font:18px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--bg) fixed;background-color:#18355e;-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
+body{font:18px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--bg) fixed;background-color:#47201a;-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
 #himmel{position:fixed;inset:0;pointer-events:none;z-index:0}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:var(--holz);opacity:.35;mix-blend-mode:soft-light}
+body::after{content:'';position:fixed;left:-20%;right:-20%;bottom:-120px;height:420px;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 50% 100%,rgba(255,150,50,.38),rgba(255,110,30,.12) 45%,transparent 70%);animation:glimmen 5.5s ease-in-out infinite}
+body.hell::after{background:radial-gradient(ellipse at 50% 100%,rgba(255,170,80,.28),rgba(255,140,60,.08) 45%,transparent 70%)}
+@keyframes glimmen{0%,100%{opacity:.75;transform:scaleY(1)}18%{opacity:.95}33%{opacity:.7;transform:scaleY(1.05)}52%{opacity:1}70%{opacity:.8;transform:scaleY(.97)}85%{opacity:.92}}
+.flacker{display:inline-block;transform-origin:50% 90%;animation:flackern 2.6s ease-in-out infinite}
+@keyframes flackern{0%,100%{transform:scale(1) rotate(0);filter:drop-shadow(0 0 6px rgba(255,190,90,.75))}20%{transform:scale(1.04,.97) rotate(-1.5deg);filter:drop-shadow(0 0 10px rgba(255,180,70,.95))}45%{transform:scale(.98,1.03) rotate(1deg);filter:drop-shadow(0 0 5px rgba(255,200,110,.6))}70%{transform:scale(1.03,.98) rotate(-.5deg);filter:drop-shadow(0 0 12px rgba(255,170,60,1))}}
+#app.gleiten .karte,#app.gleiten .album,#app.gleiten .held{animation:gleiten .45s cubic-bezier(.2,.8,.3,1) both}
+#app.gleiten > :nth-child(2){animation-delay:.04s}#app.gleiten > :nth-child(3){animation-delay:.08s}#app.gleiten > :nth-child(4){animation-delay:.12s}#app.gleiten > :nth-child(5){animation-delay:.16s}#app.gleiten > :nth-child(n+6){animation-delay:.2s}
+@keyframes gleiten{from{opacity:0;transform:translateY(14px)}}
+.held h1{text-shadow:0 2px 14px rgba(0,0,0,.22),0 0 30px rgba(255,180,90,.18)}
 #app{position:relative;z-index:1;max-width:680px;margin:0 auto;padding:calc(var(--oben) + 10px) 14px calc(96px + var(--unten))}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
@@ -45,13 +55,13 @@ a{color:inherit}
 body.hell .countdown{background:rgba(255,255,255,.55);border-color:rgba(0,0,0,.06)}
 
 /* Karten */
-.karte{background:var(--karte);border-radius:var(--radius);padding:16px 16px;margin:0 0 14px;box-shadow:0 4px 24px rgba(0,0,0,.10)}
+.karte{background:var(--papier),var(--karte);border-radius:var(--radius);padding:16px 16px;margin:0 0 14px;box-shadow:0 6px 22px rgba(60,30,10,.18),inset 0 0 0 1px rgba(150,105,55,.10)}
 .karte > h2,.karte > h3{margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .karte .mehr{margin-left:auto;font-size:15px;color:var(--akzent-text,var(--leise));font-weight:600}
 .leise{color:var(--leise)}
 .klein{font-size:15px}
 .leer{color:var(--leise);text-align:center;padding:14px 6px}
-.ansage{background:linear-gradient(135deg,#fff7e0,#ffeec4);border:2px solid #f0c65a}
+.ansage{background:var(--papier),linear-gradient(135deg,#fff5dc,#ffe9bd);border:2px solid #e8b24c}
 .ansage .text{font-size:21px;font-weight:650;white-space:pre-wrap;line-height:1.35}
 .ansage .wer{display:flex;align-items:center;gap:8px;font-weight:700;color:#8a5a00;margin-bottom:8px}
 
@@ -82,11 +92,12 @@ body.hell .countdown{background:rgba(255,255,255,.55);border-color:rgba(0,0,0,.0
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 
 /* Navigation unten */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding:8px 10px calc(8px + var(--unten));background:rgba(255,252,246,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--linie)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;padding:9px 10px calc(8px + var(--unten));background:var(--holz),linear-gradient(180deg,#9a6638,#7a4c26 60%,#6a4020);border-top:2px solid #b98250;box-shadow:0 -4px 18px rgba(40,20,5,.35)}
 nav .innen{display:flex;width:100%;max-width:680px}
-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0;font-size:13px;font-weight:650;color:var(--leise);position:relative}
-nav button .ic{font-size:27px;line-height:1.15;filter:grayscale(.6);opacity:.75}
-nav button.an{color:var(--text)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0;font-size:13px;font-weight:650;color:rgba(255,236,205,.7);position:relative;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+nav button .ic{font-size:27px;line-height:1.15;filter:grayscale(.35) drop-shadow(0 1px 1px rgba(0,0,0,.35));opacity:.8}
+nav button.an{color:#fff3dc}
+nav button.an::after{content:'';position:absolute;bottom:-4px;width:26px;height:3px;border-radius:2px;background:#ffd58a;box-shadow:0 0 8px #ffb84d}
 nav button.an .ic{filter:none;opacity:1;transform:scale(1.08)}
 .punkt{position:absolute;top:0;left:calc(50% + 10px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e03131;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
 
@@ -106,7 +117,7 @@ nav button.an .ic{filter:none;opacity:1;transform:scale(1.08)}
 .raster .tag.heute .pkt i{background:#fff}
 
 /* Listen-Reiter */
-.reiter{display:flex;background:rgba(255,255,255,.75);border-radius:16px;padding:4px;margin-bottom:14px;gap:4px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.reiter{display:flex;background:var(--papier),rgba(250,238,220,.9);border-radius:16px;padding:4px;margin-bottom:14px;gap:4px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
 .reiter button{flex:1;min-height:46px;border-radius:12px;font-weight:700;font-size:16px;color:var(--leise)}
 .reiter button.an{background:#fff;color:var(--text);box-shadow:0 1px 6px rgba(0,0,0,.12)}
 .haken{flex:none;width:34px;height:34px;border-radius:50%;border:2.5px solid #cdbfae;display:grid;place-items:center;font-size:18px;color:#fff;background:#fff}
@@ -174,6 +185,19 @@ input:focus,textarea:focus{outline:3px solid color-mix(in srgb,var(--akzent) 45%
 .reiterkante{position:absolute;left:-4px;top:-12px;background:var(--akzent);color:#fff;font-weight:800;font-size:15px;padding:2px 10px;border-radius:0 8px 8px 0}
 .registerblatt .zeile:first-of-type{padding-top:18px}
 .wunsch-person{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+/* Diashow */
+.diashow{position:fixed;inset:0;z-index:35;background:#0d0806;overflow:hidden;color:#fff}
+.diashow .dia{position:absolute;inset:0;background:center/contain no-repeat;opacity:0;transition:opacity 1.4s ease}
+.diashow .dia.an{opacity:1}
+.diashow .dia.zoom{animation:kenburns 7s ease-out forwards}
+@keyframes kenburns{from{transform:scale(1)}to{transform:scale(1.08)}}
+.diashow .unten{position:absolute;left:0;right:0;bottom:0;padding:40px 20px calc(18px + var(--unten));background:linear-gradient(transparent,rgba(0,0,0,.65));display:flex;align-items:flex-end;gap:12px;transition:opacity .4s}
+.diashow .oben{position:absolute;top:0;left:0;right:0;padding:calc(10px + var(--oben)) 14px 30px;background:linear-gradient(rgba(0,0,0,.55),transparent);display:flex;gap:10px;align-items:center;transition:opacity .4s}
+.diashow.ruhig .unten,.diashow.ruhig .oben{opacity:0}
+.diashow button{color:#fff;min-width:46px;min-height:46px;border-radius:14px;background:rgba(255,255,255,.16);font-size:20px;padding:0 12px}
+.diashow .balken{position:absolute;left:0;bottom:0;height:3px;background:#ffcf7a;width:0}
+.diashow .balken.lauf{animation:balken linear forwards}
+@keyframes balken{to{width:100%}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>

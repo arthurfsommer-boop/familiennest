@@ -2,7 +2,7 @@
 import * as Z from "./zeit.js";
 
 const SERVER = "https://familiennest.quak-ente.workers.dev";
-const L = { code: "fn-code", ich: "fn-ich", daten: "fn-daten", gesehen: "fn-gesehen", tipp: "fn-tipp-weg" };
+const L = { code: "fn-code", ich: "fn-ich", daten: "fn-daten", gesehen: "fn-gesehen", tipp: "fn-tipp-weg", push: "fn-push", pushTipp: "fn-push-tipp-weg" };
 
 // ---------- Zustand ----------
 let CODE = "", ICH = "", D = null;
@@ -53,7 +53,8 @@ function schreiben(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } c
 // damit „Zum Home-Bildschirm“ auf dem iPhone sie mitnimmt (dort gibt es einen eigenen Speicher).
 function ausAdresse() {
   const p = new URLSearchParams(location.search);
-  const k = (p.get("k") || "").trim(), w = (p.get("w") || "").trim();
+  const k = (p.get("k") || "").trim(), w = (p.get("w") || "").trim(), seite = p.get("s");
+  if (["start", "kalender", "listen", "fotos"].includes(seite)) U.seite = seite;
   if (/^[a-z0-9]{6,40}$/i.test(k)) { CODE = k; schreiben(L.code, k); } else CODE = lesen(L.code, "");
   ICH = /^[a-z]{2,20}$/.test(w) ? w : lesen(L.ich, "");
   if (ICH) schreiben(L.ich, ICH);
@@ -169,7 +170,9 @@ function render() {
   const scroll = window.scrollY;
   app.innerHTML = (U.offline ? `<div class="offline">Gerade offline – du siehst den letzten Stand.</div>` : "") + (seiten[U.seite] || seiteStart)(th);
   if (U.seite === "kalender" || U.seite === "listen" || U.seite === "fotos") gesehen(U.seite);
-  window.scrollTo(0, U.scrollOben ? 0 : scroll); U.scrollOben = false;
+  window.scrollTo(0, U.scrollOben ? 0 : scroll);
+  if (U.scrollOben) { app.classList.remove("gleiten"); void app.offsetWidth; app.classList.add("gleiten"); clearTimeout(U.gleitTimer); U.gleitTimer = setTimeout(() => app.classList.remove("gleiten"), 900); }
+  U.scrollOben = false;
   nav.hidden = false;
   const knopf = (id, ic, text) => { const n = id === "start" ? 0 : ungesehen(id); return `<button data-act="geh" data-seite="${id}" class="${U.seite === id ? "an" : ""}" aria-label="${text}"><span class="ic">${ic}</span>${text}${n ? `<span class="punkt">${n > 9 ? "9+" : n}</span>` : ""}</button>`; };
   nav.innerHTML = `<div class="innen">${knopf("start", "🏠", "Start")}${knopf("kalender", "📅", "Kalender")}${knopf("listen", "📝", "Listen")}${knopf("fotos", "📷", "Fotos")}</div>`;
@@ -180,7 +183,7 @@ function themaAnwenden(th) {
   r.setProperty("--bg", th.bg); r.setProperty("--akzent", th.akzent);
   r.setProperty("--hero", th.dunkel ? "#fff" : "#2b2620"); r.setProperty("--hero2", th.dunkel ? "rgba(255,255,255,.82)" : "rgba(43,38,32,.72)");
   document.body.classList.toggle("hell", !th.dunkel);
-  $('meta[name="theme-color"]').content = th.dunkel ? "#18355e" : "#f6efe4";
+  $('meta[name="theme-color"]').content = th.dunkel ? "#3a1a12" : "#efe3d2";
   himmel(th.partikel, th.dunkel);
 }
 
@@ -208,6 +211,8 @@ function seiteStart(th) {
   const ansage = D.ansage
     ? `<div class="karte ansage"><div class="wer">${tier("mama", 30)} Mamas Ansage<span class="leise klein" style="margin-left:auto;font-weight:500;white-space:nowrap">${new Date(D.ansage.zeit).getDate()}.${new Date(D.ansage.zeit).getMonth() + 1}.</span></div><div class="text">${esc(D.ansage.text)}</div>${istMama() ? `<div class="reihe" style="margin-top:12px"><button class="knopf klein sanft" data-act="ansage">✏️ Ändern</button></div>` : ""}</div>`
     : istMama() ? `<button class="karte ansage" data-act="ansage" style="width:100%;text-align:left"><div class="wer">${tier("mama", 30)} Mamas Ansage</div><div class="leise">Tippe hier, um allen etwas Wichtiges zu sagen.</div></button>` : "";
+  const pushTipp = pushZeigen() && Notification.permission === "default" && lesen(L.push, "") !== ICH && !lesen(L.pushTipp, false)
+    ? `<div class="karte"><h3>🔔 Nichts mehr verpassen</h3><p style="margin:0 0 12px">Soll dein Handy Bescheid sagen, wenn Mama eine Ansage macht, ein Termin dazukommt oder neue Fotos da sind?</p><div class="reihe"><button class="knopf klein" data-act="push-an">Ja, gerne</button><button class="knopf klein sanft" data-act="push-tipp-weg">Später</button></div></div>` : "";
   const tipp = istIos() && !alsApp() && !lesen(L.tipp, false)
     ? `<div class="karte"><h3>📲 Als App aufs iPhone</h3><p style="margin:0 0 12px">Tippe unten in Safari auf <b>Teilen</b> (das Viereck mit Pfeil ⬆️) und dann auf <b>„Zum Home-Bildschirm“</b>. Dann ist das Familiennest wie eine richtige App da.</p><button class="knopf klein sanft" data-act="tipp-weg">Verstanden</button></div>` : "";
   const bald = Z.kommende(D.termine, h, { anzahl: 5, tage: 60 });
@@ -217,8 +222,8 @@ function seiteStart(th) {
   const fotos = D.fotos.slice(0, 12);
   return `
   <div class="kopf" style="margin-bottom:0"><span style="flex:1"></span><button class="ich" data-act="einstellungen" aria-label="Einstellungen">${tier(ICH, 32)}</button></div>
-  <div class="held"><div class="deko">${th.deko}</div><h1>${esc(th.gruss)}</h1><div class="unter">${esc(th.unter)}</div><div class="datum">${Z.TAGE[Z.wochentag(h)]}, ${t}. ${Z.MONATE[m - 1]} ${j}</div>${countdown}</div>
-  ${ansage}${tipp}
+  <div class="held"><div class="deko">${deko(th.deko)}</div><h1>${esc(th.gruss)}</h1><div class="unter">${esc(th.unter)}</div><div class="datum">${Z.TAGE[Z.wochentag(h)]}, ${t}. ${Z.MONATE[m - 1]} ${j}</div>${countdown}</div>
+  ${ansage}${tipp}${pushTipp}
   <div class="karte"><h2>📅 Als Nächstes<button class="mehr" data-act="geh" data-seite="kalender">Kalender ›</button></h2>
     ${bald.length ? bald.map(({ t, am }) => terminZeile(t, am)).join("") : `<div class="leer">Nichts in den nächsten Wochen.<br><button class="knopf klein" style="margin-top:10px" data-act="termin-neu">＋ Termin eintragen</button></div>`}</div>
   ${geburtstage.length ? `<div class="karte"><h2>🎂 Geburtstage bald</h2>${geburtstage.map(({ t, am }) => { const a = Z.alter(t, am); const n = Z.tageZwischen(h, am); return `<div class="zeile"><span style="font-size:28px">🎂</span><div class="haupt"><div class="titel">${esc(t.titel)}${a ? ` wird ${a}` : ""}</div><div class="info">${Z.schoenesDatum(am, h)}${n > 1 ? ` · in ${n} Tagen` : ""}</div></div></div>`; }).join("")}</div>` : ""}
@@ -229,6 +234,10 @@ function seiteStart(th) {
   `;
 }
 
+// Deko-Zeichen einzeln flackern lassen (wie Kerzenlicht), jedes mit eigenem Takt
+function deko(text) {
+  return [...text.split(" ")].filter(Boolean).map((z, i) => `<span class="flacker" style="animation-delay:-${(i * 0.83 + 0.2).toFixed(2)}s;animation-duration:${(2.2 + (i % 3) * 0.55).toFixed(2)}s">${z}</span>`).join(" ");
+}
 function terminSymbol(t) { return t.art === "geburtstag" ? "🎂" : t.art === "feier" ? "🎉" : "📌"; }
 function terminZeile(t, am) {
   const h = heute(), [, m, tg] = am.split("-").map(Number);
@@ -473,7 +482,7 @@ function albumAnsicht() {
   ${a.beschreibung ? `<div class="karte" style="white-space:pre-wrap">${esc(a.beschreibung)}</div>` : ""}
   <div class="karte">
     ${up ? `<b>Lade Fotos hoch … ${up.fertig} von ${up.gesamt}</b><div class="fortschritt"><i style="width:${Math.round((up.fertig / up.gesamt) * 100)}%"></i></div>${up.fehler ? `<p class="klein" style="color:var(--rot);margin:6px 0 0">${up.fehler} Foto(s) gingen nicht.</p>` : ""}`
-      : `<label class="knopf voll">📷 Fotos hinzufügen<input type="file" accept="image/*" multiple hidden data-upload="${a.id}"></label><p class="klein leise" style="margin:8px 0 0;text-align:center">Du kannst mehrere Fotos auf einmal auswählen.</p>`}
+      : `<div class="reihe"><label class="knopf" style="flex:2">📷 Fotos hinzufügen<input type="file" accept="image/*" multiple hidden data-upload="${a.id}"></label>${fotos.length > 1 ? `<button class="knopf sanft" style="flex:1" data-act="diashow" data-id="${a.id}">▶ Diashow</button>` : ""}</div><p class="klein leise" style="margin:8px 0 0;text-align:center">Du kannst mehrere Fotos auf einmal auswählen.</p>`}
   </div>
   ${fotos.length ? `<div class="gitter">${fotos.map((f) => `<button data-act="foto-zeigen" data-id="${f.id}" data-quelle="album" style="background-image:url('${fotoUrl(f.id, true)}')" aria-label="Foto von ${esc(name(f.von))}"></button>`).join("")}</div>
   <p class="klein" style="color:var(--hero2);text-align:center">${fotos.length} Fotos · ${[...new Set(fotos.map((f) => f.von))].map((v) => tier(v, 18)).join(" ")}</p>` : `<div class="karte leer">Noch keine Fotos in diesem Album.</div>`}`;
@@ -562,12 +571,123 @@ function fotoZeigen(id, quelle) {
   zeig();
 }
 
+// Diashow: Fotos eines Albums laufen von selbst (Überblenden + langsames Heranzoomen), Bildschirm bleibt an
+async function diashow(albumId) {
+  const al = D.alben.find((a) => a.id === albumId);
+  const liste = D.fotos.filter((f) => f.album === albumId).slice().reverse(); // älteste zuerst, wie ein Erinnerungsfilm
+  if (liste.length < 2) return;
+  const DAUER = 6000;
+  let i = 0, pause = false, timer = null, ruheTimer = null, wach = null;
+  const el = document.createElement("div"); el.className = "diashow"; el.id = "betrachter";
+  el.innerHTML = `<div class="dia"></div><div class="dia"></div>
+    <div class="oben"><button data-d="zu" aria-label="Diashow beenden">✕</button><b style="flex:1">${esc(al?.titel || "Diashow")}</b><span class="klein" id="ds-zahl"></span></div>
+    <div class="unten"><div style="flex:1;min-width:0"><div id="ds-wer" style="font-weight:700"></div><div id="ds-wann" class="klein" style="opacity:.8"></div></div><button data-d="pause" id="ds-pause" aria-label="Pause">⏸</button></div>
+    <div class="balken"></div>`;
+  document.body.append(el); document.body.style.overflow = "hidden";
+  const dias = el.querySelectorAll(".dia"), balken = $(".balken", el);
+  try { wach = await navigator.wakeLock?.request("screen"); } catch { /* nicht überall erlaubt */ }
+  const vorladen = (n) => { const img = new Image(); img.src = fotoUrl(liste[n % liste.length].id); };
+  const zeig = () => {
+    const f = liste[i], neu = dias[i % 2], alt = dias[(i + 1) % 2];
+    neu.style.backgroundImage = `url('${fotoUrl(f.id)}')`;
+    neu.classList.remove("zoom"); void neu.offsetWidth; neu.classList.add("an", "zoom"); alt.classList.remove("an");
+    $("#ds-wer", el).innerHTML = `${tier(f.von, 20)} ${esc(name(f.von))}${f.text ? ` · ${esc(f.text)}` : ""}`;
+    $("#ds-wann", el).textContent = zeitText(f.zeit);
+    $("#ds-zahl", el).textContent = `${i + 1} / ${liste.length}`;
+    balken.classList.remove("lauf"); void balken.offsetWidth; balken.style.animationDuration = DAUER + "ms"; if (!pause) balken.classList.add("lauf");
+    vorladen(i + 1);
+  };
+  const weiter = () => { i = (i + 1) % liste.length; zeig(); plane(); };
+  const plane = () => { clearTimeout(timer); if (!pause) timer = setTimeout(weiter, DAUER); };
+  const ruhe = () => { el.classList.remove("ruhig"); clearTimeout(ruheTimer); ruheTimer = setTimeout(() => el.classList.add("ruhig"), 3000); };
+  const zu = () => { clearTimeout(timer); clearTimeout(ruheTimer); wach?.release?.().catch(() => {}); el.remove(); document.body.style.overflow = ""; document.removeEventListener("visibilitychange", sichtbar); };
+  const sichtbar = async () => { // nach dem Zurückkehren in die App das Wachhalten erneuern (das System hebt es beim Wegwechseln auf)
+    if (document.visibilityState === "visible" && document.body.contains(el) && (!wach || wach.released)) { try { wach = await navigator.wakeLock?.request("screen"); } catch {} }
+  };
+  document.addEventListener("visibilitychange", sichtbar);
+  el.addEventListener("click", (e) => {
+    const d = e.target.closest("[data-d]")?.dataset.d;
+    if (d === "zu") return zu();
+    if (d === "pause" || !d) {
+      if (!d && el.classList.contains("ruhig")) return ruhe(); // erstes Antippen zeigt nur die Knöpfe
+      pause = !pause; $("#ds-pause", el).textContent = pause ? "▶" : "⏸";
+      if (pause) balken.classList.remove("lauf"); else { balken.classList.remove("lauf"); void balken.offsetWidth; balken.classList.add("lauf"); }
+      plane();
+    }
+    ruhe();
+  });
+  let x0 = null;
+  el.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener("touchend", (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) { i = (i + (dx < 0 ? 1 : liste.length - 1)) % liste.length; zeig(); plane(); ruhe(); } });
+  zeig(); plane(); ruhe();
+}
+
 // Einzelnes Bild groß (z. B. Original-Rezeptkarte), mit Zoomen per Fingern
 function bildZeigen(id) {
   const el = document.createElement("div"); el.className = "betrachter"; el.id = "betrachter";
   el.innerHTML = `<div class="oben"><button data-b="zu" aria-label="Schließen">✕</button><b style="flex:1">📜 Original-Karte</b></div><div class="flaeche" style="touch-action:pinch-zoom;overflow:auto"><img src="${fotoUrl(id)}" alt="Original-Rezeptkarte"></div>`;
   document.body.append(el); document.body.style.overflow = "hidden";
   el.addEventListener("click", (e) => { if (e.target.closest("[data-b=zu]")) { el.remove(); document.body.style.overflow = ""; } });
+}
+
+// ---------- Mitteilungen aufs Handy ----------
+// Ablauf: Erlaubnis fragen → beim Push-Dienst des Handys anmelden (Apple/Google) → diese Anmeldung unserem Server geben.
+// Auf dem iPhone geht das nur, wenn das Familiennest als App auf dem Home-Bildschirm liegt (Apple-Regel).
+const pushGeraet = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:";
+const pushZeigen = () => pushGeraet() && (!istIos() || alsApp());
+const pushIstAn = () => pushGeraet() && Notification.permission === "granted" && lesen(L.push, "") === ICH;
+function pushZeile() {
+  const kopf = (info, knopf) => `<div class="zeile"><span style="font-size:30px">🔔</span><div class="haupt"><div class="titel">Mitteilungen</div><div class="info">${info}</div></div>${knopf}</div>`;
+  if (istIos() && !alsApp()) return kopf("Erst als App auf den Home-Bildschirm legen, dann hier einschalten.", "");
+  if (!pushGeraet()) return kopf("Dieses Gerät oder dieser Browser kann leider keine Mitteilungen.", "");
+  if (Notification.permission === "denied") return kopf("Im Handy ausgeschaltet. Einschalten unter Einstellungen → Mitteilungen.", "");
+  if (pushIstAn()) return kopf("An: Ansagen, neue Termine, Aufgaben für dich, Alben und Fotos.",
+    `<div style="display:flex;gap:6px"><button class="knopf klein sanft" data-act="push-probe">Probe</button><button class="knopf klein sanft" data-act="push-aus">Aus</button></div>`);
+  return kopf("Handy sagt Bescheid, wenn es etwas Neues gibt.", `<button class="knopf klein" data-act="push-an">Einschalten</button>`);
+}
+function schluesselBytes(t) { const b = atob(t.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((t.length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }
+async function pushMelden(abo) {
+  await anfrage("/push-an", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wer: ICH, abo: abo.toJSON() }) });
+  schreiben(L.push, ICH);
+}
+async function pushAn(knopf) {
+  if (!pushZeigen()) { meldung(istIos() ? "Erst als App auf den Home-Bildschirm legen 📲" : "Hier gehen leider keine Mitteilungen."); return; }
+  if (knopf) { knopf.disabled = true; knopf.textContent = "Moment …"; }
+  try {
+    const erlaubnis = await Notification.requestPermission(); // muss direkt nach dem Antippen kommen (sonst blockt iOS)
+    if (erlaubnis !== "granted") { schreiben(L.pushTipp, true); meldung("Okay, keine Mitteilungen. Geht später in den Einstellungen."); return; }
+    const { schluessel } = await anfrage("/push-schluessel");
+    const reg = await navigator.serviceWorker.ready;
+    let abo = await reg.pushManager.getSubscription();
+    if (!abo) abo = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: schluesselBytes(schluessel) });
+    await pushMelden(abo);
+    meldung("🔔 Mitteilungen sind an");
+  } catch (e) {
+    console.warn("Push", e);
+    meldung("Das hat nicht geklappt: " + (e?.message || e));
+  } finally { render(); if (document.querySelector(".blatt")) einstellungen(); }
+}
+async function pushAus() {
+  try {
+    const abo = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (abo) { await anfrage("/push-ab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wer: ICH, endpoint: abo.endpoint }) }).catch(() => {}); await abo.unsubscribe(); }
+  } catch (e) { console.warn("Push aus", e); }
+  localStorage.removeItem(L.push); schreiben(L.pushTipp, true);
+  meldung("🔕 Mitteilungen sind aus"); einstellungen();
+}
+async function pushProbe(knopf) {
+  knopf.disabled = true;
+  try { await anfrage("/push-probe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wer: ICH }) }); meldung("Gesendet – gleich sollte es klingeln 🔔"); }
+  catch (e) { meldung(e.message); }
+  finally { knopf.disabled = false; }
+}
+// Beim Start: bestehende Anmeldung beim Server auffrischen (auch, wenn auf dem Gerät die Person gewechselt wurde)
+async function pushAuffrischen() {
+  if (!pushGeraet() || Notification.permission !== "granted" || !ICH || !CODE) return;
+  try {
+    const abo = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (abo && lesen(L.push, "")) await pushMelden(abo);
+  } catch (e) { console.warn("Push auffrischen", e); }
 }
 
 // ---------- Einstellungen und Ansage ----------
@@ -578,6 +698,7 @@ function einstellungen() {
     ${istMama() ? `<div class="zeile"><span style="font-size:30px">📣</span><div class="haupt"><div class="titel">Mamas Ansage</div><div class="info">Steht für alle ganz oben.</div></div><button class="knopf klein sanft" data-act="ansage">Schreiben</button></div>` : ""}
     <div class="zeile"><span style="font-size:30px">📅</span><div class="haupt"><div class="titel">Im iPhone-Kalender</div><div class="info">Familien-Termine in deiner Kalender-App</div></div><a class="knopf klein sanft" href="${abo}">Abonnieren</a></div>
     ${istIos() && !alsApp() ? `<div class="zeile"><span style="font-size:30px">📲</span><div class="haupt"><div class="titel">Als App aufs iPhone</div><div class="info">Teilen ⬆️ → „Zum Home-Bildschirm“</div></div></div>` : ""}
+    ${pushZeile()}
     <div class="zeile"><span style="font-size:30px">🔄</span><div class="haupt"><div class="titel">Neu laden</div><div class="info">Falls etwas hängt</div></div><button class="knopf klein sanft" data-act="neu-laden">Neu laden</button></div>
     <p class="klein leise" style="text-align:center;margin:16px 0 0">🪺 Familiennest · gebaut von Kneggbert, Weihnachten 2026</p>`);
 }
@@ -591,11 +712,15 @@ function ansageFormular() {
 const AKTIONEN = {
   "blatt-zu": () => schliesseBlatt(),
   geh: (el) => { U.seite = el.dataset.seite; if (el.dataset.reiter) U.reiter = el.dataset.reiter; U.album = ""; U.rezept = ""; U.scrollOben = true; render(); },
-  "ich-bin": (el) => { ICH = el.dataset.id; schreiben(L.ich, ICH); allesGesehen(); adresseSetzen(); U.seite = "start"; render(); meldung(`Hallo ${name(ICH)}! 👋`); },
+  "ich-bin": (el) => { ICH = el.dataset.id; schreiben(L.ich, ICH); allesGesehen(); adresseSetzen(); U.seite = "start"; render(); meldung(`Hallo ${name(ICH)}! 👋`); pushAuffrischen(); },
   wechseln: () => { schliesseBlatt(); ICH = ""; localStorage.removeItem(L.ich); adresseSetzen(); history.replaceState(null, "", location.pathname + `?k=${encodeURIComponent(CODE)}`); render(); },
   einstellungen: () => einstellungen(),
   "neu-laden": () => location.reload(),
   "tipp-weg": () => { schreiben(L.tipp, true); render(); },
+  "push-an": (el) => pushAn(el),
+  "push-aus": () => pushAus(),
+  "push-probe": (el) => pushProbe(el),
+  "push-tipp-weg": () => { schreiben(L.pushTipp, true); render(); },
   ansage: () => ansageFormular(),
   "ansage-weg": async () => { if (await aktion({ typ: "ansage", text: "" }, "Ansage entfernt")) schliesseBlatt(); },
   // Kalender
@@ -640,6 +765,7 @@ const AKTIONEN = {
   },
   "foto-zeigen": (el) => fotoZeigen(el.dataset.id, el.dataset.quelle),
   "bild-zeigen": (el) => bildZeigen(el.dataset.id),
+  diashow: (el) => diashow(el.dataset.id),
 };
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
@@ -698,7 +824,7 @@ document.addEventListener("input", (e) => {
 });
 
 // ---------- Himmel: Schnee, Konfetti, Feuerwerk … ----------
-let himmelArt = "", teile = [], himmelLaeuft = false, letzteZeit = 0;
+let himmelArt = "", teile = [], himmelLaeuft = false, letzteZeit = 0, himmelDunkel = true;
 function himmel(art, dunkel) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) art = "";
   if (art === himmelArt) return;
@@ -707,6 +833,7 @@ function himmel(art, dunkel) {
   const groesse = () => { const r = devicePixelRatio || 1; c.width = innerWidth * r; c.height = innerHeight * r; c.getContext("2d").setTransform(r, 0, 0, r, 0, 0); };
   groesse(); window.onresize = groesse;
   const anzahl = { schnee: 55, konfetti: 40, blueten: 18, blaetter: 16, herzen: 16, sonne: 26, feuerwerk: 0 }[art] || 0;
+  himmelDunkel = dunkel;
   for (let i = 0; i < anzahl; i++) teile.push(neuesTeil(art, true, dunkel));
   if (!himmelLaeuft && art) { himmelLaeuft = true; requestAnimationFrame(zeichneHimmel); }
 }
@@ -715,7 +842,7 @@ const ZEICHEN = { blueten: ["🌸", "🌼", "🌷"], blaetter: ["🍂", "🍁", 
 function neuesTeil(art, irgendwo, dunkel) {
   const w = innerWidth, h = innerHeight, r = Math.random;
   const y = irgendwo ? r() * h : -20;
-  if (art === "schnee") return { x: r() * w, y, g: 1 + r() * 2.6, v: 18 + r() * 30, p: r() * 6, f: dunkel ? `rgba(255,255,255,${0.5 + r() * 0.45})` : `rgba(255,255,255,${0.75 + r() * 0.25})` };
+  if (art === "schnee") return { x: r() * w, y, g: 1 + r() * 2.6, v: 18 + r() * 30, p: r() * 6, f: dunkel ? `rgba(255,248,235,${0.5 + r() * 0.45})` : `rgba(150,170,195,${0.45 + r() * 0.35})` };
   if (art === "konfetti") return { x: r() * w, y, g: 5 + r() * 5, v: 45 + r() * 60, p: r() * 6, d: r() * 6, dv: (r() - 0.5) * 6, f: FARBEN[Math.floor(r() * FARBEN.length)] };
   if (art === "sonne") return { x: r() * w, y: irgendwo ? y : h + 10, g: 1.5 + r() * 2.5, v: -(6 + r() * 14), p: r() * 6, f: `rgba(255,200,80,${0.25 + r() * 0.35})` };
   if (ZEICHEN[art]) return { x: r() * w, y, g: 14 + r() * 12, v: 22 + r() * 26, p: r() * 6, d: r() * 6, dv: (r() - 0.5) * 1.4, z: ZEICHEN[art][Math.floor(r() * 3)] };
@@ -743,7 +870,7 @@ function zeichneHimmel(t) {
   for (let i = 0; i < teile.length; i++) {
     const p = teile[i];
     p.y += p.v * dt; p.p += dt; p.x += Math.sin(p.p) * (p.z ? 18 : 12) * dt;
-    if (p.y > h + 30 || p.y < -40) { teile[i] = neuesTeil(himmelArt, false, true); if (himmelArt === "sonne") teile[i].y = h + 10; continue; }
+    if (p.y > h + 30 || p.y < -40) { teile[i] = neuesTeil(himmelArt, false, himmelDunkel); if (himmelArt === "sonne") teile[i].y = h + 10; continue; }
     if (p.z) { p.d += p.dv * dt; x.save(); x.translate(p.x, p.y); x.rotate(Math.sin(p.d) * 0.6); x.font = `${p.g}px serif`; x.globalAlpha = 0.85; x.fillText(p.z, -p.g / 2, p.g / 2); x.restore(); continue; }
     if (himmelArt === "konfetti") { p.d += p.dv * dt; x.save(); x.translate(p.x, p.y); x.rotate(p.d); x.fillStyle = p.f; x.fillRect(-p.g / 2, -p.g / 4, p.g, p.g / 2 * Math.abs(Math.cos(p.d * 1.3)) + 1); x.restore(); continue; }
     x.fillStyle = p.f; x.beginPath(); x.arc(p.x, p.y, p.g, 0, 7); x.fill();
@@ -753,6 +880,7 @@ function zeichneHimmel(t) {
 
 // ---------- Start ----------
 ausAdresse();
+U.scrollOben = true;
 D = lesen(L.daten, null);
 if (D && !D.mitglieder) D = null;
 render();
@@ -760,6 +888,13 @@ holeStand();
 setInterval(() => { if (document.visibilityState === "visible") holeStand(); }, 20000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { holeStand(); render(); } });
 window.addEventListener("online", holeStand);
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").then(() => pushAuffrischen()).catch(() => {});
+  // Mitteilung angetippt, App war offen: auf die passende Seite springen und frische Daten holen
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    const seite = e.data?.seite;
+    if (["start", "kalender", "listen", "fotos"].includes(seite)) { schliesseBlatt(); U.seite = seite; U.album = ""; U.rezept = ""; U.scrollOben = true; render(); holeStand().catch(() => {}); }
+  });
+}
 // zum Testen im Browser
 window.__fn = { U, get D() { return D; }, render, themaFuer: Z.themaFuer };

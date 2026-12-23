@@ -2,7 +2,7 @@
    Merkt sich die App-Dateien auf dem Handy:
    - Seite und Programmdateien: zuerst aus dem Internet (Updates kommen sofort an), ohne Netz aus dem Speicher.
    - Alles vom Server (Daten, Fotos) geht nie durch diesen Helfer. */
-const SPEICHER = "familiennest-v2";
+const SPEICHER = "familiennest-v3";
 const DATEIEN = ["./index.html", "./js/app.js", "./js/zeit.js", "./manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(SPEICHER).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
@@ -19,4 +19,32 @@ self.addEventListener("fetch", (e) => {
       new Promise((_, nein) => setTimeout(() => nein(new Error("langsam")), 5000)),
     ]).catch(() => caches.match(schluessel).then((alt) => alt || fetch(r)))
   );
+});
+
+// ---------- Mitteilungen ----------
+// Der Server schickt eine verschlüsselte Nachricht über Apple/Google; das Handy entschlüsselt sie und weckt diesen Helfer.
+self.addEventListener("push", (e) => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch { m = { text: e.data?.text() || "" }; }
+  e.waitUntil(self.registration.showNotification(m.titel || "🪺 Familiennest", {
+    body: m.text || "Es gibt etwas Neues.",
+    icon: "nest-180.png", badge: "nest-180.png",
+    tag: m.tag || undefined, renotify: !!m.tag,
+    data: { seite: m.seite || "start" },
+  }));
+});
+// Antippen: offene App nach vorne holen und auf die passende Seite springen, sonst neu öffnen
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const seite = e.notification.data?.seite || "start";
+  e.waitUntil((async () => {
+    const offen = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of offen) {
+      if (new URL(c.url).pathname.startsWith(new URL(self.registration.scope).pathname)) {
+        c.postMessage({ seite });
+        return c.focus();
+      }
+    }
+    return self.clients.openWindow(new URL(`./?s=${seite}`, self.registration.scope).href);
+  })());
 });
