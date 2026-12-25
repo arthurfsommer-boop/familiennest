@@ -2,7 +2,7 @@
    Merkt sich die App-Dateien auf dem Handy:
    - Seite und Programmdateien: zuerst aus dem Internet (Updates kommen sofort an), ohne Netz aus dem Speicher.
    - Alles vom Server (Daten, Fotos) geht nie durch diesen Helfer. */
-const SPEICHER = "familiennest-v7";
+const SPEICHER = "familiennest-v8";
 const DATEIEN = ["./index.html", "./js/app.js", "./js/zeit.js", "./js/spiele.js", "./manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(SPEICHER).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

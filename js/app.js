@@ -3,7 +3,7 @@ import * as Z from "./zeit.js";
 import { spielDerWoche, SPIELE } from "./spiele.js";
 
 const SERVER = "https://familiennest.quak-ente.workers.dev";
-const L = { code: "fn-code", ich: "fn-ich", daten: "fn-daten", gesehen: "fn-gesehen", tipp: "fn-tipp-weg", push: "fn-push", pushTipp: "fn-push-tipp-weg" };
+const L = { code: "fn-code", ich: "fn-ich", daten: "fn-daten", gesehen: "fn-gesehen", tipp: "fn-tipp-weg", push: "fn-push", pushTipp: "fn-push-tipp-weg", ordnung: "fn-ordnung" };
 
 // ---------- Zustand ----------
 let CODE = "", ICH = "", D = null;
@@ -161,6 +161,7 @@ const formWerte = (form) => Object.fromEntries(new FormData(form).entries());
 
 // ---------- Zeichnen ----------
 function render() {
+  if (zug?.aktiv) { U.nachholen = true; return; } // nicht mitten im Verschieben neu zeichnen
   const app = $("#app"), nav = $("#nav");
   const th = Z.themaFuer(heute(), { ich: ICH ? ichPerson() : null, termine: D?.termine || [], stunde: new Date().getHours() });
   themaAnwenden(th);
@@ -169,14 +170,14 @@ function render() {
   if (!ICH || !mitglieder().some((m) => m.id === ICH)) { nav.hidden = true; app.innerHTML = seiteWer(); return; }
   const seiten = { start: seiteStart, kalender: seiteKalender, listen: seiteListen, fotos: seiteFotos };
   const scroll = window.scrollY;
-  app.innerHTML = (U.offline ? `<div class="offline">Gerade offline – du siehst den letzten Stand.</div>` : "") + (seiten[U.seite] || seiteStart)(th);
+  app.innerHTML = (U.offline ? `<div class="offline">Gerade offline – du siehst den letzten Stand.</div>` : "") + (seiten[U.seite] || seiteStart)(th) + (U.album && U.seite === "fotos" || U.rezept && U.seite === "listen" ? "" : `<p class="klein" style="color:var(--hero2);text-align:center;margin:4px 0 14px">Block gedrückt halten und auf einen anderen ziehen: Plätze tauschen</p>`);
   if (U.seite === "kalender" || U.seite === "listen" || U.seite === "fotos") gesehen(U.seite);
   window.scrollTo(0, U.scrollOben ? 0 : scroll);
   if (U.scrollOben) { app.classList.remove("gleiten"); void app.offsetWidth; app.classList.add("gleiten"); clearTimeout(U.gleitTimer); U.gleitTimer = setTimeout(() => app.classList.remove("gleiten"), 900); }
   U.scrollOben = false;
   nav.hidden = false;
   const knopf = (id, ic, text) => { const n = id === "start" ? 0 : ungesehen(id); return `<button data-act="geh" data-seite="${id}" class="${U.seite === id ? "an" : ""}" aria-label="${text}"><span class="ic">${ic}</span>${text}${n ? `<span class="punkt">${n > 9 ? "9+" : n}</span>` : ""}</button>`; };
-  nav.innerHTML = `<div class="innen">${knopf("start", "🏠", "Start")}${knopf("kalender", "📅", "Kalender")}${knopf("listen", "📝", "Listen")}${knopf("fotos", "📷", "Fotos")}</div>`;
+  nav.innerHTML = `<div class="innen">${bloecke("leiste", { start: knopf("start", "🏠", "Start"), kalender: knopf("kalender", "📅", "Kalender"), listen: knopf("listen", "📝", "Listen"), fotos: knopf("fotos", "📷", "Fotos") })}</div>`;
 }
 
 function themaAnwenden(th) {
@@ -224,31 +225,105 @@ function seiteStart(th) {
   return `
   <div class="kopf" style="margin-bottom:0"><span style="flex:1"></span><button class="ich" data-act="einstellungen" aria-label="Einstellungen">${tier(ICH, 32)}</button></div>
   <div class="held"><div class="deko">${deko(th.deko)}</div><h1>${esc(th.gruss)}</h1><div class="unter">${esc(th.unter)}</div><div class="datum">${Z.TAGE[Z.wochentag(h)]}, ${t}. ${Z.MONATE[m - 1]} ${j}</div>${countdown}</div>
-  ${ansage}${tipp}${pushTipp}
-  ${woKarte()}
-  ${umfragenStart()}
-  ${spielKarte()}
-  <div class="karte"><h2>📅 Als Nächstes<button class="mehr" data-act="geh" data-seite="kalender">Kalender ›</button></h2>
-    ${bald.length ? bald.map(({ t, am }) => terminZeile(t, am)).join("") : `<div class="leer">Nichts in den nächsten Wochen.<br><button class="knopf klein" style="margin-top:10px" data-act="termin-neu">＋ Termin eintragen</button></div>`}</div>
-  ${geburtstage.length ? `<div class="karte"><h2>🎂 Geburtstage bald</h2>${geburtstage.map(({ t, am }) => { const a = Z.alter(t, am); const n = Z.tageZwischen(h, am); return `<div class="zeile"><span style="font-size:28px">🎂</span><div class="haupt"><div class="titel">${esc(t.titel)}${a ? ` wird ${a}` : ""}</div><div class="info">${Z.schoenesDatum(am, h)}${n > 1 ? ` · in ${n} Tagen` : ""}</div></div></div>`; }).join("")}</div>` : ""}
-  ${meine.length || offen.length ? `<div class="karte"><h2>✅ Aufgaben<button class="mehr" data-act="geh" data-seite="listen" data-reiter="aufgaben">Alle ›</button></h2>
+  ${tipp}${pushTipp}
+  ${bloecke("start", { ansage, homebase: woKarte(), umfragen: umfragenStart(), spiel: spielKarte(),
+  naechstes: `<div class="karte"><h2>📅 Als Nächstes<button class="mehr" data-act="geh" data-seite="kalender">Kalender ›</button></h2>
+    ${bald.length ? bald.map(({ t, am }) => terminZeile(t, am)).join("") : `<div class="leer">Nichts in den nächsten Wochen.<br><button class="knopf klein" style="margin-top:10px" data-act="termin-neu">＋ Termin eintragen</button></div>`}</div>`,
+  geburtstage: geburtstage.length ? `<div class="karte"><h2>🎂 Geburtstage bald</h2>${geburtstage.map(({ t, am }) => { const a = Z.alter(t, am); const n = Z.tageZwischen(h, am); return `<div class="zeile"><span style="font-size:28px">🎂</span><div class="haupt"><div class="titel">${esc(t.titel)}${a ? ` wird ${a}` : ""}</div><div class="info">${Z.schoenesDatum(am, h)}${n > 1 ? ` · in ${n} Tagen` : ""}</div></div></div>`; }).join("")}</div>` : "",
+  aufgaben: meine.length || offen.length ? `<div class="karte"><h2>✅ Aufgaben<button class="mehr" data-act="geh" data-seite="listen" data-reiter="aufgaben">Alle ›</button></h2>
     ${meine.length ? `<p style="margin:0 0 6px"><b>Für dich:</b></p>${meine.map((x) => `<div class="zeile"><span>${x.uebernimmt === ICH ? "🙋" : "👉"}</span><div class="haupt"><div class="titel">${esc(x.text)}</div>${x.bis ? `<div class="info">bis ${Z.schoenesDatum(x.bis, h)}</div>` : ""}</div></div>`).join("")}` : ""}
-    ${offen.length ? `<p class="leise" style="margin:${meine.length ? "10px" : "0"} 0 0">${offen.length === 1 ? "1 Aufgabe sucht" : `${offen.length} Aufgaben suchen`} noch jemanden.</p>` : ""}</div>` : ""}
-  ${fotos.length ? `<div class="karte"><h2>📷 Neueste Fotos<button class="mehr" data-act="geh" data-seite="fotos">Alben ›</button></h2><div class="vorschau">${fotos.map((f) => `<button data-act="foto-zeigen" data-id="${f.id}" data-quelle="neu" style="background-image:url('${fotoUrl(f.id, true)}')" aria-label="Foto von ${esc(name(f.von))}"></button>`).join("")}</div></div>` : ""}
+    ${offen.length ? `<p class="leise" style="margin:${meine.length ? "10px" : "0"} 0 0">${offen.length === 1 ? "1 Aufgabe sucht" : `${offen.length} Aufgaben suchen`} noch jemanden.</p>` : ""}</div>` : "",
+  fotos: fotos.length ? `<div class="karte"><h2>📷 Neueste Fotos<button class="mehr" data-act="geh" data-seite="fotos">Alben ›</button></h2><div class="vorschau">${fotos.map((f) => `<button data-act="foto-zeigen" data-id="${f.id}" data-quelle="neu" style="background-image:url('${fotoUrl(f.id, true)}')" aria-label="Foto von ${esc(name(f.von))}"></button>`).join("")}</div></div>` : "" })}
   `;
 }
 
+// ---------- Blöcke verschieben: gedrückt halten, auf einen anderen ziehen, loslassen = Plätze tauschen ----------
+// Gilt für Blöcke, die Leiste unten und die Listen-Reiter. Jeder für sich: gemerkt wird nur auf diesem Gerät, je Person.
+const gezeichnet = {}; // normale Reihenfolge der Blöcke je Bereich
+function ordnungMerken(bereich, ids) {
+  const alles = lesen(L.ordnung, null) || {};
+  schreiben(L.ordnung, { ...alles, [ICH]: { ...(alles[ICH] || {}), [bereich]: ids } });
+}
+// Gemerkte Reihenfolge anwenden. Blöcke, die es beim Merken noch nicht gab, kommen hinter ihren normalen Vorgänger.
+function sortiert(bereich, normal) {
+  const gemerkt = lesen(L.ordnung, null)?.[ICH]?.[bereich];
+  if (!Array.isArray(gemerkt)) return normal;
+  const r = [...new Set(gemerkt)].filter((id) => normal.includes(id));
+  normal.forEach((id, i) => { if (!r.includes(id)) r.splice(i ? r.indexOf(normal[i - 1]) + 1 : 0, 0, id); });
+  return r;
+}
+function bloecke(bereich, teile) {
+  gezeichnet[bereich] = Object.keys(teile);
+  const marke = (id) => `data-bereich="${bereich}" data-block="${id}"`;
+  return sortiert(bereich, gezeichnet[bereich]).filter((id) => teile[id]).map((id) =>
+    bereich === "leiste" || bereich === "reiter" ? teile[id].replace("<button", `<button ${marke(id)}`) : `<div class="block" ${marke(id)}>${teile[id]}</div>`).join("\n");
+}
+function tauschen(bereich, a, b) {
+  const r = [...sortiert(bereich, gezeichnet[bereich])], i = r.indexOf(a), j = r.indexOf(b);
+  if (i < 0 || j < 0 || i === j) return;
+  [r[i], r[j]] = [r[j], r[i]]; ordnungMerken(bereich, r); navigator.vibrate?.(15);
+}
+const HALTEN_MS = 350;
+let zug = null; // { el, bereich, x0, y0, x, y, s0, aktiv, ziel, timer, id }
+function zugBewegen() {
+  const { el, x0, y0, x, y, s0, fest } = zug;
+  el.style.transform = `translate(${x - x0}px,${y - y0 + (fest ? 0 : scrollY - s0)}px) scale(${fest ? 1.12 : 0.6})`;
+  const unter = document.elementFromPoint(x, y)?.closest?.("[data-block]"); // der gezogene Block selbst ist für den Finger durchsichtig
+  const ziel = unter && unter !== el && unter.dataset.bereich === zug.bereich ? unter : null;
+  if (ziel !== zug.ziel) { zug.ziel?.classList.remove("ziel"); ziel?.classList.add("ziel"); zug.ziel = ziel; }
+}
+function zugStart() {
+  const { el, x0, y0 } = zug, r = el.getBoundingClientRect();
+  zug.aktiv = true; zug.s0 = scrollY; zug.fest = zug.bereich === "leiste" || zug.bereich === "reiter";
+  el.style.transformOrigin = `${x0 - r.left}px ${y0 - r.top}px`;
+  el.classList.add("zieht"); document.body.classList.add("verschiebt"); getSelection()?.removeAllRanges(); navigator.vibrate?.(25);
+  zugBewegen();
+  const roll = () => { // am oberen/unteren Rand rollt die Seite mit
+    if (!zug?.aktiv) return;
+    if (!zug.fest) { const oben = 90 - zug.y, unten = zug.y - (innerHeight - 150), v = oben > 0 ? -oben : unten > 0 ? unten : 0; if (v) { scrollBy(0, Math.max(-14, Math.min(14, v / 5))); zugBewegen(); } }
+    requestAnimationFrame(roll);
+  };
+  requestAnimationFrame(roll);
+}
+function zugEnde(tausch) {
+  if (!zug) return;
+  const z = zug; zug = null; clearTimeout(z.timer);
+  if (!z.aktiv) return;
+  z.el.classList.remove("zieht"); z.ziel?.classList.remove("ziel"); z.el.style.transform = z.el.style.transformOrigin = ""; document.body.classList.remove("verschiebt");
+  U.keinKlick = Date.now() + 400; // das Loslassen soll nichts antippen
+  if (tausch && z.ziel) tauschen(z.bereich, z.el.dataset.block, z.ziel.dataset.block);
+  U.nachholen = false; render();
+}
+document.addEventListener("pointerdown", (e) => {
+  if (zug) { zugEnde(false); return; } // zweiter Finger: abbrechen
+  if (e.button || e.target.closest("input,textarea,select")) return;
+  const el = e.target.closest("[data-block]"); if (!el) return;
+  zug = { el, bereich: el.dataset.bereich, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, id: e.pointerId, aktiv: false, ziel: null };
+  zug.timer = setTimeout(() => { if (zug && el.isConnected) zugStart(); else zug = null; }, HALTEN_MS);
+});
+document.addEventListener("pointermove", (e) => {
+  if (!zug || e.pointerId !== zug.id) return;
+  zug.x = e.clientX; zug.y = e.clientY;
+  if (zug.aktiv) zugBewegen(); else if (Math.hypot(zug.x - zug.x0, zug.y - zug.y0) > 10) zugEnde(false); // vorher bewegt = normales Scrollen
+});
+document.addEventListener("pointerup", (e) => { if (zug?.id === e.pointerId) zugEnde(true); });
+document.addEventListener("pointercancel", (e) => { if (zug?.id === e.pointerId) zugEnde(false); });
+document.addEventListener("touchmove", (e) => { if (zug?.aktiv) e.preventDefault(); }, { passive: false }); // beim Ziehen nicht scrollen
+document.addEventListener("contextmenu", (e) => { if (zug) e.preventDefault(); });
+document.addEventListener("dragstart", (e) => { if (zug) e.preventDefault(); });
+document.addEventListener("click", (e) => { if (Date.now() < (U.keinKlick || 0)) { e.preventDefault(); e.stopPropagation(); } }, true);
+
 // ---------- Wer ist wo? ----------
 // Alle sehen, wo die Studis gerade sind; die Knöpfe hat nur, wer selbst Studi ist (Server prüft das auch).
-// Ist der „Komme am“-Tag vorbei, gilt die Person als zuhause, bis sie etwas anderes antippt.
+// „Komme am“ läuft von selbst weiter: vor der Ankunft „Kommt am …“, danach „Zuhause“, nach dem Abreisetag „Studi-Stadt“.
 function woStand(id) {
   const w = D.wo?.[id], h = heute();
   if (!w) return { knopf: "", symbol: "❔", text: "noch nichts eingetragen" };
-  if (w.ort === "zuhause") return { knopf: "zuhause", symbol: "🏠", text: "Zuhause" };
   if (w.ort === "studi") return { knopf: "studi", symbol: "🎓", text: "In der Studi-Stadt" };
-  const n = Z.tageZwischen(h, w.am), uhr = w.uhr ? ` um ${w.uhr} Uhr` : "";
-  if (n < 0) return { knopf: "zuhause", symbol: "🏠", text: "Zuhause" };
-  return { knopf: "kommt", symbol: "🧳", text: n === 0 ? `Kommt heute${uhr}!` : n === 1 ? `Kommt morgen${uhr}` : `Kommt am ${Z.TAGE[Z.wochentag(w.am)]}, ${+w.am.slice(8)}. ${Z.MONATE[+w.am.slice(5, 7) - 1]}${uhr}`, info: n > 1 ? `noch ${n} Tage` : "" };
+  const n = w.ort === "zuhause" ? -1 : Z.tageZwischen(h, w.am), lang = (s) => `${Z.TAGE[Z.wochentag(s)]}, ${+s.slice(8)}. ${Z.MONATE[+s.slice(5, 7) - 1]}`;
+  if (w.ab && w.ab < h) return { knopf: "studi", symbol: "🎓", text: "In der Studi-Stadt" };
+  if (n < 0) return { knopf: "zuhause", symbol: "🏠", text: "Zuhause", info: !w.ab ? "" : w.ab === h ? "Abreise heute" : `Abreise ${lang(w.ab)}` };
+  return { knopf: "kommt", symbol: "🧳", text: n === 0 ? "Kommt heute!" : n === 1 ? "Kommt morgen" : `Kommt am ${lang(w.am)}`, info: [n > 1 ? `noch ${n} Tage` : "", w.ab ? `Abreise ${w.ab === h ? "heute" : lang(w.ab)}` : ""].filter(Boolean).join(" · ") };
 }
 function woKarte() {
   const studis = mitglieder().filter((m) => m.studi);
@@ -257,13 +332,18 @@ function woKarte() {
   const knopf = (ort, symbol, text) => `<button class="${ich === ort ? "an" : ""}" aria-pressed="${ich === ort}" data-act="${ort === "kommt" ? "wo-kommt" : "wo"}" data-ort="${ort}"><span>${symbol}</span>${text}</button>`;
   return `<div class="karte wo"><h2>📍 Homebase</h2>
     ${studis.map((m) => { const s = woStand(m.id); return `<div class="zeile">${tier(m.id, 34)}<div class="haupt"><div class="titel">${esc(m.name)}</div><div class="info">${s.symbol} ${s.text}${s.info ? ` · ${s.info}` : ""}</div></div></div>`; }).join("")}
-    ${ich !== null ? `<p class="klein" style="margin:10px 0 8px"><b>Und du? Tippe an:</b></p><div class="wo-knoepfe">${knopf("zuhause", "🏠", "Zuhause")}${knopf("studi", "🎓", "Studi-Stadt")}${knopf("kommt", "🧳", "Komme am …")}</div>` : ""}</div>`;
+    ${ich !== null ? `<p class="klein" style="margin:10px 0 8px"><b>Und du? Tippe an:</b></p><div class="wo-knoepfe">${knopf("zuhause", "🏠", "Zuhause")}${knopf("studi", "🎓", "Studi-Stadt")}${knopf("kommt", "🧳", "Komme am …")}</div>${ich === "zuhause" ? `<button class="knopf sanft voll" style="margin-top:8px" data-act="wo-abreise">🚆 ${D.wo[ICH].ab ? "Abreise ändern" : "Abreise eintragen"}</button>` : ""}` : ""}</div>`;
+}
+function abreiseFormular() {
+  blatt("🚆 Wann fährst du wieder?", `<form data-form="abreise">
+    <label class="feld"><span>Abreise</span><input type="date" name="ab" min="${heute()}" value="${D.wo?.[ICH]?.ab || ""}"></label>
+    <button class="knopf voll">Allen zeigen</button></form>`);
 }
 function woFormular() {
-  const w = D.wo?.[ICH], alt = w?.ort === "kommt" && w.am >= heute() ? w : null;
+  const w = D.wo?.[ICH], alt = w?.ort === "kommt" && (w.ab || w.am) >= heute() ? w : null;
   blatt("🧳 Wann kommst du?", `<form data-form="wo">
-    <label class="feld"><span>Tag</span><input type="date" name="am" min="${heute()}" value="${alt?.am || ""}" required></label>
-    <label class="feld"><span>Uhrzeit (frei)</span><input type="time" name="uhr" value="${alt?.uhr || ""}"></label>
+    <label class="feld"><span>Ankunft</span><input type="date" name="am" min="${alt && alt.am < heute() ? alt.am : heute()}" value="${alt?.am || ""}" required></label>
+    <label class="feld"><span>Abreise (frei)</span><input type="date" name="ab" min="${heute()}" value="${alt?.ab || ""}"></label>
     <button class="knopf voll">Allen zeigen</button></form>`);
 }
 
@@ -356,18 +436,17 @@ function seiteKalender() {
   };
   const amTag = D.termine.map((t) => ({ t, am: Z.vorkommenAm(t, U.tag) })).filter((x) => x.am).sort((a, b) => (a.t.zeit || "99").localeCompare(b.t.zeit || "99"));
   const bald = Z.kommende(D.termine, h, { anzahl: 8, tage: 120 });
-  return `${kopf("Kalender")}
-  <div class="karte">
+  return kopf("Kalender") + bloecke("kalender", { monat: `<div class="karte">
     <div class="monat"><button data-act="monat" data-d="-1" aria-label="Voriger Monat">‹</button><h2>${Z.MONATE[m - 1]} ${j}</h2><button data-act="monat" data-d="1" aria-label="Nächster Monat">›</button></div>
     <div class="raster">${Z.TAGE_KURZ.map((x) => `<div class="wt">${x}</div>`).join("")}${tage.map(zelle).join("")}</div>
     ${U.tag !== h || j !== +h.slice(0, 4) || m !== +h.slice(5, 7) ? `<div style="text-align:center;margin-top:10px"><button class="knopf klein sanft" data-act="heute">Zu heute springen</button></div>` : ""}
-  </div>
-  <div class="karte"><h2>${esc(Z.schoenesDatum(U.tag, h, true))}</h2>
+  </div>`,
+  tag: `<div class="karte"><h2>${esc(Z.schoenesDatum(U.tag, h, true))}</h2>
     ${amTag.length ? amTag.map(({ t, am }) => terminZeile(t, am)).join("") : `<div class="leer">Kein Termin an diesem Tag.</div>`}
     <button class="knopf voll" style="margin-top:10px" data-act="termin-neu" data-datum="${U.tag}">＋ Termin am ${+U.tag.slice(8)}.${+U.tag.slice(5, 7)}. eintragen</button>
-  </div>
-  <div class="karte"><h2>Demnächst</h2>${bald.length ? bald.map(({ t, am }) => terminZeile(t, am)).join("") : `<div class="leer">Noch keine Termine eingetragen.</div>`}</div>
-  <div class="karte"><h3>📲 Im iPhone-Kalender sehen</h3><p class="klein" style="margin:0 0 10px">Einmal abonnieren – dann stehen alle Familien-Termine automatisch auch in deiner normalen Kalender-App.</p><a class="knopf voll sanft" href="${`webcal://${SERVER.replace(/^https:\/\//, "")}/kalender.ics?k=${encodeURIComponent(CODE)}`}">Kalender abonnieren</a></div>`;
+  </div>`,
+  demnaechst: `<div class="karte"><h2>Demnächst</h2>${bald.length ? bald.map(({ t, am }) => terminZeile(t, am)).join("") : `<div class="leer">Noch keine Termine eingetragen.</div>`}</div>`,
+  abo: `<div class="karte"><h3>📲 Im iPhone-Kalender sehen</h3><p class="klein" style="margin:0 0 10px">Einmal abonnieren – dann stehen alle Familien-Termine automatisch auch in deiner normalen Kalender-App.</p><a class="knopf voll sanft" href="${`webcal://${SERVER.replace(/^https:\/\//, "")}/kalender.ics?k=${encodeURIComponent(CODE)}`}">Kalender abonnieren</a></div>` });
 }
 
 function terminZeigen(id, am) {
@@ -421,7 +500,7 @@ function seiteListen() {
   const r = U.rezept ? "rezepte" : U.reiter;
   const reiter = (id, text) => `<button class="${r === id ? "an" : ""}" data-act="reiter" data-reiter="${id}">${text}</button>`;
   const inhalt = r === "aufgaben" ? listeAufgaben() : r === "wuensche" ? listeWuensche() : r === "filme" ? listeFilme() : U.rezept ? rezeptAnsicht() : listeRezepte();
-  return `${kopf("Listen")}<div class="reiter vier">${reiter("aufgaben", "✅<span>Aufgaben</span>")}${reiter("wuensche", "🎁<span>Wünsche</span>")}${reiter("rezepte", "🍲<span>Rezepte</span>")}${reiter("filme", "🎬<span>Filme</span>")}</div>${inhalt}`;
+  return `${kopf("Listen")}<div class="reiter vier">${bloecke("reiter", { aufgaben: reiter("aufgaben", "✅<span>Aufgaben</span>"), wuensche: reiter("wuensche", "🎁<span>Wünsche</span>"), rezepte: reiter("rezepte", "🍲<span>Rezepte</span>"), filme: reiter("filme", "🎬<span>Filme</span>") })}</div>${inhalt}`;
 }
 
 const personenWahl = (gewaehlt) => `<div class="chips">${mitglieder().map((p) => `<label class="chip ${(gewaehlt || []).includes(p.id) ? "an" : ""}" style="min-height:40px;cursor:pointer"><input type="checkbox" name="fuer" value="${p.id}" ${(gewaehlt || []).includes(p.id) ? "checked" : ""} hidden>${tier(p.id, 18)} ${esc(p.name)}</label>`).join("")}</div>`;
@@ -440,17 +519,17 @@ function listeAufgaben() {
       <div class="chips" style="margin-top:6px">${x.fuer?.length ? `<span class="chip" style="background:#e7f0fb">👉 für ${x.fuer.map((p) => `${tier(p, 16)} ${esc(name(p))}`).join(", ")}</span>` : ""}${x.bis ? `<span class="chip ${spaet ? "warn" : ""}">⏰ ${spaet ? "überfällig: " : "bis "}${esc(Z.schoenesDatum(x.bis, h))}</span>` : ""}${ueber}<span class="chip" style="background:none;padding-left:0">${tier(x.von, 16)}</span></div></div>
       ${x.von === ICH ? `<button class="chip" data-act="eintrag-mehr" data-id="${x.id}" aria-label="Mehr">⋯</button>` : ""}</div>`;
   };
-  return `<form class="karte" data-form="aufgabe"><h2>Neue Aufgabe</h2><label class="feld"><input type="text" name="text" maxlength="120" required placeholder="z. B. Tisch fürs Familienessen reservieren" enterkeyhint="done"></label>
+  return bloecke("aufgaben", { neu: `<form class="karte" data-form="aufgabe"><h2>Neue Aufgabe</h2><label class="feld"><input type="text" name="text" maxlength="120" required placeholder="z. B. Tisch fürs Familienessen reservieren" enterkeyhint="done"></label>
     <div class="feld"><span>Für wen? (frei)</span>${personenWahl([])}</div>
-    <div class="zweispaltig"><label class="feld" style="margin:0"><span>Bis wann? (frei)</span><input type="date" name="bis"></label><div style="display:flex;align-items:flex-end"><button class="knopf voll">＋ Dazu</button></div></div></form>
-  <div class="karte"><h2>Offen (${offen.length})</h2>${offen.length ? offen.map(zeile).join("") : `<div class="leer">Alles erledigt! 🎉</div>`}</div>
-  ${fertig.length ? `<div class="karte"><h2><button data-act="erledigte" style="font-weight:750;display:flex;gap:8px;width:100%">${U.zeigeErledigt ? "▾" : "▸"} Erledigt (${fertig.length})</button></h2>${U.zeigeErledigt ? fertig.map(zeile).join("") : ""}</div>` : ""}`;
+    <div class="zweispaltig"><label class="feld" style="margin:0"><span>Bis wann? (frei)</span><input type="date" name="bis"></label><div style="display:flex;align-items:flex-end"><button class="knopf voll">＋ Dazu</button></div></div></form>`,
+  offen: `<div class="karte"><h2>Offen (${offen.length})</h2>${offen.length ? offen.map(zeile).join("") : `<div class="leer">Alles erledigt! 🎉</div>`}</div>`,
+  erledigt: fertig.length ? `<div class="karte"><h2><button data-act="erledigte" style="font-weight:750;display:flex;gap:8px;width:100%">${U.zeigeErledigt ? "▾" : "▸"} Erledigt (${fertig.length})</button></h2>${U.zeigeErledigt ? fertig.map(zeile).join("") : ""}</div>` : "" });
 }
 
 function listeWuensche() {
   const wuensche = D.liste.filter((x) => x.liste === "wuensche");
   const reihenfolge = [ICH, ...mitglieder().map((m) => m.id).filter((id) => id !== ICH)];
-  return reihenfolge.map((id) => {
+  return bloecke("wuensche", Object.fromEntries(reihenfolge.map((id) => [id, (() => {
     const seine = wuensche.filter((x) => x.von === id).sort((a, b) => a.zeit - b.zeit);
     const selbst = id === ICH;
     if (!selbst && !seine.length) return "";
@@ -466,7 +545,7 @@ function listeWuensche() {
       ${selbst ? `<p class="klein leise" style="margin:0 0 8px">Die anderen sehen, was du dir wünschst. Wer was besorgt, bleibt für dich geheim. 🤫</p>` : ""}
       ${seine.map(zeile).join("") || (selbst ? "" : "")}
       ${selbst ? `<form data-form="wunsch" style="margin-top:10px"><label class="feld"><input type="text" name="text" maxlength="120" required placeholder="Ich wünsche mir …"></label><label class="feld"><input type="url" name="link" placeholder="Link (frei), z. B. zum Shop" inputmode="url" autocapitalize="off"></label><button class="knopf voll">＋ Auf meinen Wunschzettel</button></form>` : ""}</div>`;
-  }).join("");
+  })()])));
 }
 
 // ---------- Filme & Serien ----------
@@ -492,11 +571,11 @@ function listeFilme() {
       ${f.gesehen.length ? `<div class="info" style="margin-top:4px;display:flex;align-items:center;gap:3px">Schon gesehen: ${f.gesehen.map((p) => tier(p, 18)).join("")}</div>` : ""}
     </div>`;
   };
-  return `<div class="karte"><button class="knopf voll" data-act="film-neu">＋ Film oder Serie empfehlen</button>
+  return bloecke("filme", { neu: `<div class="karte"><button class="knopf voll" data-act="film-neu">＋ Film oder Serie empfehlen</button>
     ${alle.length ? `<div class="chips" style="margin-top:12px">${chip("film-art", "", !U.filmArt, "Alle")}${chip("film-art", "film", U.filmArt === "film", "🎬 Filme")}${chip("film-art", "serie", U.filmArt === "serie", "📺 Serien")}${chip("film-neu-nur", "", U.filmNeu, "👀 Noch nicht gesehen")}</div>
-    ${genutzt.length > 1 ? `<div class="chips genrewahl" style="margin-top:8px">${genutzt.map((g) => chip("film-genre", g, U.filmGenre === g, GENRES[g])).join("")}</div>` : ""}` : ""}</div>
-  <div class="karte"><h2>🍿 ${U.filmArt === "serie" ? "Serien" : U.filmArt === "film" ? "Filme" : "Filme & Serien"}${U.filmGenre ? ` · ${GENRES[U.filmGenre]}` : ""} <span class="leise klein" style="font-weight:600">${treffer.length}</span></h2>
-    ${treffer.length ? treffer.map(karte).join("") : `<div class="leer">${alle.length ? "Nichts passt zum Filter." : "Noch keine Tipps. Was habt ihr zuletzt gern geschaut?"}</div>`}</div>`;
+    ${genutzt.length > 1 ? `<div class="chips genrewahl" style="margin-top:8px">${genutzt.map((g) => chip("film-genre", g, U.filmGenre === g, GENRES[g])).join("")}</div>` : ""}` : ""}</div>`,
+  tipps: `<div class="karte"><h2>🍿 ${U.filmArt === "serie" ? "Serien" : U.filmArt === "film" ? "Filme" : "Filme & Serien"}${U.filmGenre ? ` · ${GENRES[U.filmGenre]}` : ""} <span class="leise klein" style="font-weight:600">${treffer.length}</span></h2>
+    ${treffer.length ? treffer.map(karte).join("") : `<div class="leer">${alle.length ? "Nichts passt zum Filter." : "Noch keine Tipps. Was habt ihr zuletzt gern geschaut?"}</div>`}</div>` });
 }
 function filmFormular(f) {
   f = f || { titel: "", art: "film", genres: [], wo: "", notiz: "" };
@@ -513,11 +592,11 @@ function filmFormular(f) {
 }
 
 function listeRezepte() {
-  return `<div class="karte"><div class="reihe"><input type="search" id="rsuche" placeholder="🔍 Rezept oder Zutat suchen" value="${esc(U.suche)}" style="flex:1"></div>
+  return bloecke("rezepte", { neu: `<div class="karte"><div class="reihe"><input type="search" id="rsuche" placeholder="🔍 Rezept oder Zutat suchen" value="${esc(U.suche)}" style="flex:1"></div>
     <p class="klein" style="margin:12px 0 6px;font-weight:700">Neues Rezept:</p>
     <div class="reihe"><button class="knopf" style="flex:1" data-act="rezept-foto" data-quelle="kamera">📷 Kamera</button><button class="knopf" style="flex:1" data-act="rezept-foto" data-quelle="galerie">🖼️ Galerie</button></div>
-    <button class="knopf sanft voll" style="margin-top:8px" data-act="rezept-neu">✍️ Selbst eintippen</button></div>
-  <div class="karte" id="rliste">${rezeptTreffer()}</div>`;
+    <button class="knopf sanft voll" style="margin-top:8px" data-act="rezept-neu">✍️ Selbst eintippen</button></div>`,
+  ordner: `<div class="karte" id="rliste">${rezeptTreffer()}</div>` });
 }
 const registerBuchstabe = (titel) => { const b = titel.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase(); return /[A-Z]/.test(b) ? b : "#"; };
 function rezeptTreffer() {
@@ -626,14 +705,13 @@ function seiteFotos() {
   if (U.album) return albumAnsicht();
   const anzahl = (id) => D.fotos.filter((f) => f.album === id).length;
   const titelbild = (a) => a.titelfoto || D.fotos.find((f) => f.album === a.id)?.id || "";
-  return `${kopf("Fotos")}
-  ${kinderKarte()}
-  ${D.alben.length ? "" : `<div class="karte leer">${istMama() ? "Leg das erste Album an, z. B. „Weihnachten 2026“. Die anderen können dann Fotos hineinlegen." : "Noch keine Alben. Neue Alben legt Mama an 🦉 – dann kann jeder Fotos dazulegen."}</div>`}
+  return kopf("Fotos") + bloecke("fotos", { kinder: kinderKarte(),
+  alben: `${D.alben.length ? "" : `<div class="karte leer">${istMama() ? "Leg das erste Album an, z. B. „Weihnachten 2026“. Die anderen können dann Fotos hineinlegen." : "Noch keine Alben. Neue Alben legt Mama an 🦉 – dann kann jeder Fotos dazulegen."}</div>`}
   <div class="alben">
     ${istMama() ? `<button class="album neu" data-act="album-neu"><div class="bild">＋</div><div class="unter"><b>Neues Album</b><span class="leise klein">Thema festlegen</span></div></button>` : ""}
     ${D.alben.map((a) => { const b = titelbild(a); return `<button class="album" data-act="album" data-id="${a.id}"><div class="bild" ${b ? `style="background-image:url('${fotoUrl(b, true)}')"` : ""}>${b ? "" : "📷"}</div><div class="unter"><b>${esc(a.titel)}</b><span class="leise klein">${anzahl(a.id)} Fotos</span></div></button>`; }).join("")}
   </div>
-  ${!istMama() && D.alben.length ? `<p class="klein" style="color:var(--hero2);text-align:center;margin-top:14px">Neue Alben legt Mama an 🦉</p>` : ""}`;
+  ${!istMama() && D.alben.length ? `<p class="klein" style="color:var(--hero2);text-align:center;margin-top:14px">Neue Alben legt Mama an 🦉</p>` : ""}` });
 }
 
 function albumAnsicht() {
@@ -1030,6 +1108,7 @@ function einstellungen() {
     <div class="zeile"><span style="font-size:30px">📅</span><div class="haupt"><div class="titel">Im iPhone-Kalender</div><div class="info">Familien-Termine in deiner Kalender-App</div></div><a class="knopf klein sanft" href="${abo}">Abonnieren</a></div>
     ${istIos() && !alsApp() ? `<div class="zeile"><span style="font-size:30px">📲</span><div class="haupt"><div class="titel">Als App aufs iPhone</div><div class="info">Teilen ⬆️ → „Zum Home-Bildschirm“</div></div></div>` : ""}
     ${pushZeile()}
+    <div class="zeile"><span style="font-size:30px">↕️</span><div class="haupt"><div class="titel">Blöcke verschieben</div><div class="info">Gedrückt halten und auf einen anderen ziehen. Gilt nur für dich, auch für die Leiste unten.</div></div><button class="knopf klein sanft" data-act="ord-normal">Wie am Anfang</button></div>
     <div class="zeile"><span style="font-size:30px">🔄</span><div class="haupt"><div class="titel">Neu laden</div><div class="info">Falls etwas hängt</div></div><button class="knopf klein sanft" data-act="neu-laden">Neu laden</button></div>
     <p class="klein leise" style="text-align:center;margin:16px 0 0">🪺 Familiennest · gebaut von Kneggbert, Weihnachten 2026</p>`);
 }
@@ -1049,8 +1128,10 @@ const AKTIONEN = {
   "neu-laden": () => location.reload(),
   "tipp-weg": () => { schreiben(L.tipp, true); render(); },
   "push-an": (el) => pushAn(el),
+  "ord-normal": () => { const alles = lesen(L.ordnung, null) || {}; delete alles[ICH]; schreiben(L.ordnung, alles); schliesseBlatt(); render(); meldung("Alles wieder wie am Anfang"); },
   wo: (el) => aktion({ typ: "wo", ort: el.dataset.ort }, "Alle sehen es jetzt 📍"),
   "wo-kommt": () => woFormular(),
+  "wo-abreise": () => abreiseFormular(),
   "umfrage-neu": () => umfrageFormular(),
   "option-dazu": (el) => { const box = $("#optionen"); if (box.children.length >= 6) { meldung("Höchstens 6 Antworten"); return; } const i = document.createElement("input"); i.type = "text"; i.name = "option"; i.maxLength = 60; i.placeholder = "(frei)"; i.autocomplete = "off"; box.append(i); i.focus(); if (box.children.length >= 6) el.hidden = true; },
   stimme: (el) => stimmeAb(el),
@@ -1144,9 +1225,15 @@ const FORMULARE = {
     if (a.genres.length > 4) { meldung("Bitte höchstens 4 Genres"); return; }
     if (await aktion(a, id ? "Gespeichert ✓" : "Danke für den Tipp 🍿")) { schliesseBlatt(); U.reiter = "filme"; render(); }
   },
+  abreise: async (f, w) => {
+    if (w.ab && w.ab < heute()) { meldung("Bitte einen Tag ab heute wählen"); return; }
+    if (await aktion({ typ: "wo", ort: "zuhause", ab: w.ab }, w.ab ? "Alle sehen es jetzt 🚆" : "Abreise entfernt")) schliesseBlatt();
+  },
   wo: async (f, w) => {
-    if (!w.am || w.am < heute()) { meldung("Bitte einen Tag ab heute wählen"); return; }
-    if (await aktion({ typ: "wo", ort: "kommt", am: w.am, uhr: w.uhr }, "Alle sehen es jetzt 🧳")) schliesseBlatt();
+    const schonDa = D.wo?.[ICH]?.ort === "kommt" && D.wo[ICH].am === w.am; // Ankunft liegt zurück, nur die Abreise wird geändert
+    if (!w.am || (w.am < heute() && !schonDa)) { meldung("Bitte die Ankunft ab heute wählen"); return; }
+    if (w.ab && (w.ab < w.am || w.ab < heute())) { meldung("Die Abreise muss nach der Ankunft liegen"); return; }
+    if (await aktion({ typ: "wo", ort: "kommt", am: w.am, ab: w.ab }, "Alle sehen es jetzt 🧳")) schliesseBlatt();
   },
   umfrage: async (f, w) => {
     const optionen = new FormData(f).getAll("option").map((x) => x.trim()).filter(Boolean);
