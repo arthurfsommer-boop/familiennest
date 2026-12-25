@@ -3,7 +3,8 @@ import * as Z from "./zeit.js";
 import { spielDerWoche, SPIELE } from "./spiele.js";
 
 const SERVER = "https://familiennest.quak-ente.workers.dev";
-const L = { code: "fn-code", ich: "fn-ich", daten: "fn-daten", gesehen: "fn-gesehen", tipp: "fn-tipp-weg", push: "fn-push", pushTipp: "fn-push-tipp-weg", ordnung: "fn-ordnung" };
+const L = { code: "fn-code", ich: "fn-ich", daten: "fn-daten", gesehen: "fn-gesehen", tipp: "fn-tipp-weg", push: "fn-push", pushTipp: "fn-push-tipp-weg", ordnung: "fn-ordnung", darfWechseln: "fn-darf-wechseln" };
+const WECHSLER = "kneggbert"; // nur auf seinen Geräten darf man die Person wechseln
 
 // ---------- Zustand ----------
 let CODE = "", ICH = "", D = null;
@@ -57,10 +58,17 @@ function ausAdresse() {
   const k = (p.get("k") || "").trim(), w = (p.get("w") || "").trim(), seite = p.get("s");
   if (["start", "kalender", "listen", "fotos"].includes(seite)) U.seite = seite;
   if (/^[a-z0-9]{6,40}$/i.test(k)) { CODE = k; schreiben(L.code, k); } else CODE = lesen(L.code, "");
-  ICH = /^[a-z]{2,20}$/.test(w) ? w : lesen(L.ich, "");
+  // Frisch gescannt (Code in der Adresse, aber keine Person): Auf Kneggberts Gerät immer fragen „Wer bist du?“.
+  // Bei allen anderen bleibt die einmal gewählte Person. Als App vom Home-Bildschirm gilt immer die gemerkte Person.
+  const gescannt = CODE && k === CODE && !w && !alsApp() && darfWechseln();
+  ICH = /^[a-z]{2,20}$/.test(w) ? w : gescannt ? "" : lesen(L.ich, "");
   if (ICH) schreiben(L.ich, ICH);
+  geraetMerken();
   adresseSetzen();
 }
+// Ein Gerät, auf dem Kneggbert einmal angemeldet war, darf wechseln – auch wenn dort gerade jemand anderes gewählt ist.
+const darfWechseln = () => lesen(L.darfWechseln, false) === true || lesen(L.ich, "") === WECHSLER;
+function geraetMerken() { if (ICH === WECHSLER) schreiben(L.darfWechseln, true); }
 function adresseSetzen() {
   if (!CODE) return;
   const q = `?k=${encodeURIComponent(CODE)}${ICH ? `&w=${ICH}` : ""}`;
@@ -161,7 +169,7 @@ const formWerte = (form) => Object.fromEntries(new FormData(form).entries());
 
 // ---------- Zeichnen ----------
 function render() {
-  if (zug?.aktiv) { U.nachholen = true; return; } // nicht mitten im Verschieben neu zeichnen
+  if (zug) { U.nachholen = true; return; } // nicht neu zeichnen, solange der Finger auf einem Block liegt (sonst ist der gehaltene Block weg)
   const app = $("#app"), nav = $("#nav");
   const th = Z.themaFuer(heute(), { ich: ICH ? ichPerson() : null, termine: D?.termine || [], stunde: new Date().getHours() });
   themaAnwenden(th);
@@ -199,7 +207,7 @@ function seiteCode() {
   <form class="karte" data-form="code"><label class="feld"><span>Familien-Code</span><input type="text" name="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required></label><button class="knopf voll">Los geht's</button></form>`;
 }
 function seiteWer() {
-  return `<div class="held"><div class="deko">🪺</div><h1>Wer bist du?</h1><p class="unter">Einmal antippen – das merkt sich das Familiennest.</p></div>
+  return `<div class="held"><div class="deko">🪺</div><h1>Wer bist du?</h1><p class="unter">${darfWechseln() ? "Einmal antippen – das merkt sich das Familiennest." : "Bitte genau hinschauen: Danach kann nur Kneggbert das ändern."}</p></div>
   <div class="wer-gitter">${mitglieder().map((m) => `<button data-act="ich-bin" data-id="${m.id}"><span class="tier" style="height:56px;display:grid;place-items:center">${m.tier === "hirsch" ? hirsch(58) : m.tier}</span>${esc(m.name)}</button>`).join("")}</div>`;
 }
 
@@ -288,7 +296,7 @@ function zugStart() {
 function zugEnde(tausch) {
   if (!zug) return;
   const z = zug; zug = null; clearTimeout(z.timer);
-  if (!z.aktiv) return;
+  if (!z.aktiv) { if (U.nachholen) setTimeout(() => { if (U.nachholen && !zug) { U.nachholen = false; sanftNeuZeichnen(); } }, 60); return; } // erst das Antippen durchlassen
   z.el.classList.remove("zieht"); z.ziel?.classList.remove("ziel"); z.el.style.transform = z.el.style.transformOrigin = ""; document.body.classList.remove("verschiebt");
   U.keinKlick = Date.now() + 400; // das Loslassen soll nichts antippen
   if (tausch && z.ziel) tauschen(z.bereich, z.el.dataset.block, z.ziel.dataset.block);
@@ -1103,7 +1111,7 @@ async function pushAuffrischen() {
 function einstellungen() {
   const abo = `webcal://${SERVER.replace(/^https:\/\//, "")}/kalender.ics?k=${encodeURIComponent(CODE)}`;
   blatt("Einstellungen", `
-    <div class="zeile"><span>${tier(ICH, 44)}</span><div class="haupt"><div class="titel">Du bist ${esc(name(ICH))}</div><div class="info">Falsch? Hier wechseln.</div></div><button class="knopf klein sanft" data-act="wechseln">Wechseln</button></div>
+    <div class="zeile"><span>${tier(ICH, 44)}</span><div class="haupt"><div class="titel">Du bist ${esc(name(ICH))}</div><div class="info">${darfWechseln() ? "Falsch? Hier wechseln." : "Falsch? Sag Kneggbert Bescheid."}</div></div>${darfWechseln() ? `<button class="knopf klein sanft" data-act="wechseln">Wechseln</button>` : ""}</div>
     ${istMama() ? `<div class="zeile"><span style="font-size:30px">📣</span><div class="haupt"><div class="titel">Mamas Ansage</div><div class="info">Steht für alle ganz oben.</div></div><button class="knopf klein sanft" data-act="ansage">Schreiben</button></div>` : ""}
     <div class="zeile"><span style="font-size:30px">📅</span><div class="haupt"><div class="titel">Im iPhone-Kalender</div><div class="info">Familien-Termine in deiner Kalender-App</div></div><a class="knopf klein sanft" href="${abo}">Abonnieren</a></div>
     ${istIos() && !alsApp() ? `<div class="zeile"><span style="font-size:30px">📲</span><div class="haupt"><div class="titel">Als App aufs iPhone</div><div class="info">Teilen ⬆️ → „Zum Home-Bildschirm“</div></div></div>` : ""}
@@ -1118,12 +1126,13 @@ function ansageFormular() {
     (el) => setTimeout(() => $("textarea", el).focus(), 250));
 }
 
+function ichBin(id) { ICH = id; schreiben(L.ich, ICH); geraetMerken(); allesGesehen(); adresseSetzen(); U.seite = "start"; render(); meldung(`Hallo ${name(ICH)}! 👋`); pushAuffrischen(); }
 // ---------- Klicks (ein einziger Empfänger für alles) ----------
 const AKTIONEN = {
   "blatt-zu": () => schliesseBlatt(),
   geh: (el) => { U.seite = el.dataset.seite; if (el.dataset.reiter) U.reiter = el.dataset.reiter; U.album = ""; U.rezept = ""; U.scrollOben = true; render(); },
-  "ich-bin": (el) => { ICH = el.dataset.id; schreiben(L.ich, ICH); allesGesehen(); adresseSetzen(); U.seite = "start"; render(); meldung(`Hallo ${name(ICH)}! 👋`); pushAuffrischen(); },
-  wechseln: () => { schliesseBlatt(); ICH = ""; localStorage.removeItem(L.ich); adresseSetzen(); history.replaceState(null, "", location.pathname + `?k=${encodeURIComponent(CODE)}`); render(); },
+  "ich-bin": (el) => { const id = el.dataset.id; if (darfWechseln()) ichBin(id); else frage(`Bist du wirklich ${name(id)}? Danach kann nur Kneggbert das ändern.`, `Ja, ${name(id)}`, () => ichBin(id), false); },
+  wechseln: () => { if (!darfWechseln()) return; schliesseBlatt(); ICH = ""; localStorage.removeItem(L.ich); adresseSetzen(); history.replaceState(null, "", location.pathname + `?k=${encodeURIComponent(CODE)}`); render(); },
   einstellungen: () => einstellungen(),
   "neu-laden": () => location.reload(),
   "tipp-weg": () => { schreiben(L.tipp, true); render(); },
