@@ -122,6 +122,11 @@ body.hell .countdown{background:rgba(255,255,255,.55);border-color:rgba(0,0,0,.0
 .spielfeld .sende .ich-rang{background:rgba(255,255,255,.15)}
 .konfetti{position:fixed;top:-40px;z-index:60;pointer-events:none;animation:fallen linear forwards}
 @keyframes fallen{to{transform:translate(var(--dx),110vh) rotate(540deg)}}
+.wo-knoepfe{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wo-knoepfe button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:76px;padding:8px 4px;border-radius:16px;background:#f4ece0;border:2.5px solid transparent;font-size:15px;font-weight:700;line-height:1.15}
+.wo-knoepfe button span{font-size:28px;line-height:1}
+.wo-knoepfe button.an{border-color:var(--gruen);background:#e3f3e3}
+.wo-knoepfe button:active{transform:scale(.97)}
 .umfrage{border:2px solid rgba(176,138,74,.45)}
 .umfrage .wer{display:flex;align-items:center;gap:8px;font-weight:700;color:#8a5a00;margin-bottom:6px}
 .umfrage .frage{font-size:21px;font-weight:750;line-height:1.25;margin:2px 0 10px}

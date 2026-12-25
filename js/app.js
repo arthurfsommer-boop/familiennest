@@ -225,6 +225,7 @@ function seiteStart(th) {
   <div class="kopf" style="margin-bottom:0"><span style="flex:1"></span><button class="ich" data-act="einstellungen" aria-label="Einstellungen">${tier(ICH, 32)}</button></div>
   <div class="held"><div class="deko">${deko(th.deko)}</div><h1>${esc(th.gruss)}</h1><div class="unter">${esc(th.unter)}</div><div class="datum">${Z.TAGE[Z.wochentag(h)]}, ${t}. ${Z.MONATE[m - 1]} ${j}</div>${countdown}</div>
   ${ansage}${tipp}${pushTipp}
+  ${woKarte()}
   ${umfragenStart()}
   ${spielKarte()}
   <div class="karte"><h2>📅 Als Nächstes<button class="mehr" data-act="geh" data-seite="kalender">Kalender ›</button></h2>
@@ -235,6 +236,35 @@ function seiteStart(th) {
     ${offen.length ? `<p class="leise" style="margin:${meine.length ? "10px" : "0"} 0 0">${offen.length === 1 ? "1 Aufgabe sucht" : `${offen.length} Aufgaben suchen`} noch jemanden.</p>` : ""}</div>` : ""}
   ${fotos.length ? `<div class="karte"><h2>📷 Neueste Fotos<button class="mehr" data-act="geh" data-seite="fotos">Alben ›</button></h2><div class="vorschau">${fotos.map((f) => `<button data-act="foto-zeigen" data-id="${f.id}" data-quelle="neu" style="background-image:url('${fotoUrl(f.id, true)}')" aria-label="Foto von ${esc(name(f.von))}"></button>`).join("")}</div></div>` : ""}
   `;
+}
+
+// ---------- Wer ist wo? ----------
+// Alle sehen, wo die Studis gerade sind; die Knöpfe hat nur, wer selbst Studi ist (Server prüft das auch).
+// Ist der „Komme am“-Tag vorbei, gilt die Person als zuhause, bis sie etwas anderes antippt.
+function woStand(id) {
+  const w = D.wo?.[id], h = heute();
+  if (!w) return { knopf: "", symbol: "❔", text: "noch nichts eingetragen" };
+  if (w.ort === "zuhause") return { knopf: "zuhause", symbol: "🏠", text: "Zuhause" };
+  if (w.ort === "studi") return { knopf: "studi", symbol: "🎓", text: "In der Studi-Stadt" };
+  const n = Z.tageZwischen(h, w.am), uhr = w.uhr ? ` um ${w.uhr} Uhr` : "";
+  if (n < 0) return { knopf: "zuhause", symbol: "🏠", text: "Zuhause" };
+  return { knopf: "kommt", symbol: "🧳", text: n === 0 ? `Kommt heute${uhr}!` : n === 1 ? `Kommt morgen${uhr}` : `Kommt am ${Z.TAGE[Z.wochentag(w.am)]}, ${+w.am.slice(8)}. ${Z.MONATE[+w.am.slice(5, 7) - 1]}${uhr}`, info: n > 1 ? `noch ${n} Tage` : "" };
+}
+function woKarte() {
+  const studis = mitglieder().filter((m) => m.studi);
+  if (!studis.length) return "";
+  const ich = studis.some((m) => m.id === ICH) ? woStand(ICH).knopf : null;
+  const knopf = (ort, symbol, text) => `<button class="${ich === ort ? "an" : ""}" aria-pressed="${ich === ort}" data-act="${ort === "kommt" ? "wo-kommt" : "wo"}" data-ort="${ort}"><span>${symbol}</span>${text}</button>`;
+  return `<div class="karte wo"><h2>📍 Homebase</h2>
+    ${studis.map((m) => { const s = woStand(m.id); return `<div class="zeile">${tier(m.id, 34)}<div class="haupt"><div class="titel">${esc(m.name)}</div><div class="info">${s.symbol} ${s.text}${s.info ? ` · ${s.info}` : ""}</div></div></div>`; }).join("")}
+    ${ich !== null ? `<p class="klein" style="margin:10px 0 8px"><b>Und du? Tippe an:</b></p><div class="wo-knoepfe">${knopf("zuhause", "🏠", "Zuhause")}${knopf("studi", "🎓", "Studi-Stadt")}${knopf("kommt", "🧳", "Komme am …")}</div>` : ""}</div>`;
+}
+function woFormular() {
+  const w = D.wo?.[ICH], alt = w?.ort === "kommt" && w.am >= heute() ? w : null;
+  blatt("🧳 Wann kommst du?", `<form data-form="wo">
+    <label class="feld"><span>Tag</span><input type="date" name="am" min="${heute()}" value="${alt?.am || ""}" required></label>
+    <label class="feld"><span>Uhrzeit (frei)</span><input type="time" name="uhr" value="${alt?.uhr || ""}"></label>
+    <button class="knopf voll">Allen zeigen</button></form>`);
 }
 
 // ---------- Abstimmungen ----------
@@ -484,7 +514,9 @@ function filmFormular(f) {
 
 function listeRezepte() {
   return `<div class="karte"><div class="reihe"><input type="search" id="rsuche" placeholder="🔍 Rezept oder Zutat suchen" value="${esc(U.suche)}" style="flex:1"></div>
-    <button class="knopf voll" style="margin-top:10px" data-act="rezept-neu">＋ Rezept eintragen</button></div>
+    <p class="klein" style="margin:12px 0 6px;font-weight:700">Neues Rezept:</p>
+    <div class="reihe"><button class="knopf" style="flex:1" data-act="rezept-foto" data-quelle="kamera">📷 Kamera</button><button class="knopf" style="flex:1" data-act="rezept-foto" data-quelle="galerie">🖼️ Galerie</button></div>
+    <button class="knopf sanft voll" style="margin-top:8px" data-act="rezept-neu">✍️ Selbst eintippen</button></div>
   <div class="karte" id="rliste">${rezeptTreffer()}</div>`;
 }
 const registerBuchstabe = (titel) => { const b = titel.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase(); return /[A-Z]/.test(b) ? b : "#"; };
@@ -523,18 +555,41 @@ function rezeptFormular(r) {
   r = r || { titel: "", portionen: "", dauer: "", zutaten: "", zubereitung: "", foto: "", original: "" };
   blatt(neu ? "Neues Rezept" : "Rezept ändern", `<form data-form="rezept" data-id="${neu ? "" : r.id}" data-foto="${r.foto}" data-original="${r.original || ""}">
     <div class="karte" style="background:#fff7e0;border:2px dashed #e0b44c;box-shadow:none;padding:14px">
-      <label class="knopf voll" id="lesen-knopf">📸 Handgeschriebenes Rezept abfotografieren<input type="file" accept="image/*" name="karte" hidden></label>
+      <b style="display:block;text-align:center;margin-bottom:8px">📜 Handgeschriebenes Rezept einlesen</b>
+      <div class="reihe" id="lesen-knopf"><label class="knopf" style="flex:1">📷 Kamera<input type="file" accept="image/*" capture="environment" name="karte" hidden></label><label class="knopf sanft" style="flex:1">🖼️ Galerie<input type="file" accept="image/*" name="karte_galerie" hidden></label></div>
       <p class="klein leise" id="lesen-info" style="margin:8px 0 0;text-align:center">${r.original ? "✓ Original-Karte ist gespeichert. Neues Foto = neu einlesen." : "Die Felder füllen sich dann von selbst – bitte danach kurz prüfen."}</p>
+      ${r.foto && !r.original && !r.zutaten.trim() && !r.zubereitung.trim() ? `<button type="button" class="knopf voll sanft" style="margin-top:10px" id="altfoto-lesen">📝 Schrift aus dem gespeicherten Foto lesen</button>` : ""}
     </div>
     <label class="feld"><span>Name des Gerichts</span><input type="text" name="titel" value="${esc(r.titel)}" maxlength="80" required placeholder="z. B. Mamas Rouladen"></label>
-    <div class="feld"><span>Foto (frei)</span><div class="reihe"><label class="knopf sanft" style="flex:1">📷 ${r.foto ? "Foto ändern" : "Foto wählen"}<input type="file" accept="image/*" name="bild" hidden></label></div><p class="klein leise" id="foto-info" style="margin:6px 0 0"></p></div>
+    <div class="feld"><span>Foto vom fertigen Essen (frei)</span><div class="reihe"><label class="knopf sanft" style="flex:1">📷 Kamera<input type="file" accept="image/*" capture="environment" name="bild" hidden></label><label class="knopf sanft" style="flex:1">🖼️ Galerie<input type="file" accept="image/*" name="bild_galerie" hidden></label></div><p class="klein leise" id="foto-info" style="margin:6px 0 0"></p></div>
     <div class="zweispaltig"><label class="feld"><span>Portionen</span><input type="text" name="portionen" value="${esc(r.portionen)}" maxlength="30" placeholder="4 Personen"></label><label class="feld"><span>Dauer</span><input type="text" name="dauer" value="${esc(r.dauer)}" maxlength="30" placeholder="1 Stunde"></label></div>
     <label class="feld"><span>Zutaten (eine pro Zeile)</span><textarea name="zutaten" maxlength="3000" rows="6" placeholder="4 Rinderrouladen&#10;2 EL Senf&#10;4 Scheiben Speck">${esc(r.zutaten)}</textarea></label>
     <label class="feld"><span>Zubereitung (Schritte mit Leerzeile trennen)</span><textarea name="zubereitung" maxlength="8000" rows="8">${esc(r.zubereitung)}</textarea></label>
     <button class="knopf voll">${neu ? "Ins Rezeptbuch" : "Speichern"}</button></form>`, (el) => {
     const f = $("form", el);
-    f.bild.addEventListener("change", () => { $("#foto-info", el).textContent = f.bild.files[0] ? "✓ Foto ausgewählt" : ""; });
-    f.karte.addEventListener("change", () => { const d = f.karte.files[0]; f.karte.value = ""; if (d) karteLesen(d, f, el); });
+    // Falls jemand die Rezeptkarte versehentlich als Essens-Foto wählt: anbieten, die Schrift zu lesen
+    f.bild.addEventListener("change", () => {
+      const info = $("#foto-info", el), d = f.bild.files[0];
+      if (!d) { info.textContent = ""; return; }
+      if (!f.zutaten.value.trim() && !f.zubereitung.value.trim()) {
+        info.innerHTML = `✓ Foto ausgewählt. <b>Ist das eine Rezeptkarte?</b><br><button type="button" class="knopf klein" style="margin-top:6px" id="bild-lesen">📝 Ja – Schrift lesen</button>`;
+        $("#bild-lesen", el).addEventListener("click", () => { f.bild.value = ""; info.textContent = ""; karteLesen(d, f, el); });
+      } else info.textContent = "✓ Foto ausgewählt";
+    });
+    $("#altfoto-lesen", el)?.addEventListener("click", async (e) => {
+      e.target.disabled = true;
+      try {
+        const blob = await (await fetch(fotoUrl(r.foto))).blob();
+        if (await karteLesen(blob, f, el)) { f.dataset.foto = ""; e.target.remove(); } // das Foto war die Karte: als Original behalten, nicht als Essens-Foto
+      } catch (err) { meldung(err.message); } finally { e.target.disabled = false; }
+    });
+    for (const feld of [f.karte, f.karte_galerie]) feld.addEventListener("change", () => { const d = feld.files[0]; feld.value = ""; if (d) karteLesen(d, f, el); });
+    // Essens-Foto aus der Galerie: in das eigentliche Feld übernehmen (DataTransfer kopiert die Datei)
+    f.bild_galerie.addEventListener("change", () => {
+      const d = f.bild_galerie.files[0]; if (!d) return;
+      const dt = new DataTransfer(); dt.items.add(d); f.bild.files = dt.files; f.bild_galerie.value = "";
+      f.bild.dispatchEvent(new Event("change"));
+    });
   });
 }
 
@@ -558,8 +613,10 @@ async function karteLesen(datei, f, el) {
     if (original?.id) f.dataset.original = original.id;
     info.innerHTML = `✅ Gelesen! Bitte kurz prüfen.${r.unsicher.length ? `<br><b>Unsicher:</b> ${r.unsicher.map(esc).join(", ")}` : ""}${original?.id ? "<br>📜 Die Original-Karte wird beim Rezept aufbewahrt." : ""}`;
     f.titel.scrollIntoView({ behavior: "smooth", block: "center" });
+    return true;
   } catch (e) {
     info.innerHTML = `😕 ${esc(e.message)}<br>Du kannst es nochmal versuchen oder selbst eintippen.`;
+    return false;
   } finally { delete f.dataset.liest; knopf.style.opacity = ""; }
 }
 
@@ -992,6 +1049,8 @@ const AKTIONEN = {
   "neu-laden": () => location.reload(),
   "tipp-weg": () => { schreiben(L.tipp, true); render(); },
   "push-an": (el) => pushAn(el),
+  wo: (el) => aktion({ typ: "wo", ort: el.dataset.ort }, "Alle sehen es jetzt 📍"),
+  "wo-kommt": () => woFormular(),
   "umfrage-neu": () => umfrageFormular(),
   "option-dazu": (el) => { const box = $("#optionen"); if (box.children.length >= 6) { meldung("Höchstens 6 Antworten"); return; } const i = document.createElement("input"); i.type = "text"; i.name = "option"; i.maxLength = 60; i.placeholder = "(frei)"; i.autocomplete = "off"; box.append(i); i.focus(); if (box.children.length >= 6) el.hidden = true; },
   stimme: (el) => stimmeAb(el),
@@ -1041,6 +1100,8 @@ const AKTIONEN = {
   },
   "eintrag-loeschen": (el) => frage("Diesen Eintrag löschen?", "Löschen", () => aktion({ typ: "liste_loeschen", id: el.dataset.id }, "Gelöscht")),
   "rezept-neu": () => rezeptFormular(null),
+  // Formular öffnen und sofort Kamera/Fotoauswahl zeigen (muss im selben Antippen passieren, sonst blockt das Handy)
+  "rezept-foto": (el) => { rezeptFormular(null); $(`#blatt input[name=${el.dataset.quelle === "galerie" ? "karte_galerie" : "karte"}]`)?.click(); },
   register: (el) => document.getElementById("reg-" + el.dataset.b)?.scrollIntoView({ behavior: "smooth", block: "start" }),
   "rezept-zeigen": (el) => { U.rezept = el.dataset.id; U.scrollOben = true; render(); },
   "rezept-zurueck": () => { U.rezept = ""; U.reiter = "rezepte"; render(); },
@@ -1082,6 +1143,10 @@ const FORMULARE = {
     const a = { typ: id ? "film_aendern" : "film_neu", id, titel: w.titel, art: w.art || "film", genres: fd.getAll("genre"), wo: w.wo, notiz: w.notiz, sterne: +w.sterne || 0 };
     if (a.genres.length > 4) { meldung("Bitte höchstens 4 Genres"); return; }
     if (await aktion(a, id ? "Gespeichert ✓" : "Danke für den Tipp 🍿")) { schliesseBlatt(); U.reiter = "filme"; render(); }
+  },
+  wo: async (f, w) => {
+    if (!w.am || w.am < heute()) { meldung("Bitte einen Tag ab heute wählen"); return; }
+    if (await aktion({ typ: "wo", ort: "kommt", am: w.am, uhr: w.uhr }, "Alle sehen es jetzt 🧳")) schliesseBlatt();
   },
   umfrage: async (f, w) => {
     const optionen = new FormData(f).getAll("option").map((x) => x.trim()).filter(Boolean);
